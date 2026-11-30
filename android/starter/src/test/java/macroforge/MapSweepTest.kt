@@ -67,13 +67,25 @@ class MapSweepTest {
         assertTrue("drags ${map.drags}", map.drags <= 4 * MapSweep.STARTS_PER_PAN)
     }
 
-    @Test fun aStalledDragTriesDistinctStarts() {
-        val moved = MapSweep.pan(object : MapSweep.View {
-            val starts = ArrayList<Point>()
-            override fun read() = emptyList<Ocr.Line>()
-            override fun drag(from: Point, to: Point): Boolean { starts += from; return starts.size == 3 }
-        }, 0.4, 0.0, emptyList(), safe)
-        assertTrue("the third start moves it", moved)
+    /** A view that records the starts of its drags and moves on the [moveOn]th one. */
+    private class StallView(val moveOn: Int) : MapSweep.View {
+        val starts = ArrayList<Point>()
+        override fun read() = emptyList<Ocr.Line>()
+        override fun drag(from: Point, to: Point): Boolean { starts += from; return starts.size == moveOn }
+    }
+
+    @Test fun aStalledDragThatBeganOnALabelTriesDistinctStarts() {
+        // a label over the whole safe area: every start is on it
+        val covering = listOf(Ocr.Line("A", Region(0.0, 0.0, 1.0, 1.0)))
+        val view = StallView(3)
+        assertTrue("the third start moves it", MapSweep.pan(view, 0.4, 0.0, covering, safe))
+        assertEquals(3, view.starts.size)
+    }
+
+    @Test fun aStalledDragThatBeganClearOfEveryLabelIsTheEdge() {
+        val view = StallView(3)
+        assertTrue(!MapSweep.pan(view, 0.4, 0.0, emptyList(), safe))
+        assertEquals("one drag only", 1, view.starts.size)
     }
 
     @Test fun dragStartsLeaveARoomForTheWholeDrag() {

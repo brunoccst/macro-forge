@@ -12,8 +12,9 @@ import macroforge.Point
  *
  * - Drags start and end only inside a [Safe] area, so they stay clear of bars, buttons and other
  *   controls where a drag doesn't pan.
- * - A drag that doesn't move the view is tried again from other starts ([STARTS_PER_PAN] distinct
- *   ones, off every label read last) before the view counts as being at an edge.
+ * - A drag that started clear of every label read last and did not move the view counts as the
+ *   edge. Only a drag that began on a label is tried again, from other starts ([STARTS_PER_PAN]
+ *   distinct ones), because a label can take the drag.
  *
  * Plain Kotlin over a [View], so it is tested on the JVM with a simulated map.
  */
@@ -45,10 +46,7 @@ object MapSweep {
      * whole drag inside [safe]. Labels sit thick on some maps, so starts across the width are tried.
      */
     fun dragStarts(dx: Double, dy: Double, labels: List<Ocr.Line>, safe: Safe = Safe()): List<Point> {
-        fun free(p: Point) = labels.none { l ->
-            val b = l.box
-            p.x in (b.x - 0.03)..(b.x + b.w + 0.03) && p.y in (b.y - 0.05)..(b.y + b.h + 0.05)
-        }
+        fun free(p: Point) = clearOfLabels(p, labels)
         val mid = Point((safe.xMin + safe.xMax) / 2, (safe.yMin + safe.yMax) / 2)
         val all = ArrayList<Point>()
         val ys = listOf(0.0, -0.13, 0.13, -0.2, 0.2, -0.26, 0.26)
@@ -60,9 +58,16 @@ object MapSweep {
         return all.filter { free(it) } + all.filterNot { free(it) }
     }
 
+    /** Whether [p] is clear of every label of [labels] (a little room around each one). */
+    fun clearOfLabels(p: Point, labels: List<Ocr.Line>) = labels.none { l ->
+        val b = l.box
+        p.x in (b.x - 0.03)..(b.x + b.w + 0.03) && p.y in (b.y - 0.05)..(b.y + b.h + 0.05)
+    }
+
     /**
-     * Pan the view by ([dx], [dy]): up to [STARTS_PER_PAN] distinct starts (see [dragStarts]);
-     * true when one moved the view, false when none did (an edge).
+     * Pan the view by ([dx], [dy]); true when it moved, false at an edge. A drag that started clear
+     * of every label and did not move the view is the edge: no other start is tried. One that began
+     * on a label is tried again from another start, up to [STARTS_PER_PAN] distinct ones (see [dragStarts]).
      */
     fun pan(view: View, dx: Double, dy: Double, labels: List<Ocr.Line>, safe: Safe = Safe(), log: (String) -> Unit = {}): Boolean {
         val tried = ArrayList<Point>()
@@ -71,6 +76,7 @@ object MapSweep {
             tried += from
             if (view.drag(from, Point(from.x + dx, from.y + dy))) return true
             log("map drag (${fmt(dx)}, ${fmt(dy)}) from (${fmt(from.x)}, ${fmt(from.y)}) didn't move the view")
+            if (clearOfLabels(from, labels)) { log("it started clear of every label: the edge"); return false }
             if (tried.size >= STARTS_PER_PAN) break
         }
         return false
