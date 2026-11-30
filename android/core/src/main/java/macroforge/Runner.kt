@@ -488,14 +488,19 @@ object Runner {
         return true
     }
 
+    /** Params starting with this reach a macro's logic although it doesn't declare them (test hooks). */
+    const val TEST_PREFIX = "test_"
+
     /**
-     * The params a run uses: the macro's defaults, then [given] (only names it has). Options taken
+     * The params a run uses: the macro's defaults, then [given] (only names it has, plus test hooks: a name starting with
+     * [TEST_PREFIX] that the macro's logic reads, passed only by whoever starts a run, never one of
+     * the macro's options). Options taken
      * over from the macros it runs (battle.skill_1, see [InnerParams]) get no default here: unset,
      * the inner macro runs with its own. An option set to "global" takes its global parameter's
      * value ([Globals]).
      */
     fun resolve(scenario: Scenario, given: Map<String, String>) = Globals.fill(scenario.params,
-        scenario.params.filterValues { it.from == null }.mapValues { it.value.default } + given.filterKeys { it in scenario.params })
+        scenario.params.filterValues { it.from == null }.mapValues { it.value.default } + given.filterKeys { it in scenario.params || it.startsWith(TEST_PREFIX) })
 
     private fun library(scenario: Scenario, files: LibraryFiles, userTemplates: java.io.File?): Library {
         val library = Library.load(files, "templates/common", *scenario.templateFolders.map { "templates/$it" }.toTypedArray())

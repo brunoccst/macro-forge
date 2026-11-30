@@ -264,3 +264,10 @@ Tips for a good template:
   `screen_text(y0, y1)` returns the OCR text in a band of the screen (`text_after(marker, y0, y1)` only what follows `marker`); `text_row_without(anchor,
   mark, y0, y1)` finds a list row still to do (the top-most line with `anchor` and no `mark`).
   Never put account data in a log line.
+
+## Test hooks
+
+A param whose name starts with `test_` reaches the macro's logic (`ctx.params`) when whoever
+starts the run passes it (for example the connector's `start_macro`), although the macro doesn't
+declare it. Every other undeclared param is dropped. Use it for hooks that force a rare case so a
+live test can exercise it; never list such a param in a macro's options.
