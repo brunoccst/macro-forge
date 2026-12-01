@@ -40,7 +40,7 @@ A sidebar (≡ at the top left) switches between four pages, all in `MainActivit
   outcome message (and macro_status) and one `time:` log line at the end name the top ones.
   A routine's outcome gives each step's duration.
 - **System** (`SystemPage.kt`), in tabs: Setup (taps, screen capture), Claude (the phone
-  connector and what Claude may do), Settings (with the Global parameters, `Globals.kt`), Updates and Log.
+  connector and what Claude may do), Settings (with the Global parameters, `Globals.kt`, and the buttons that put every macro back on them), Updates and Log.
 
 From adb: `am start -n <application_id>/macroforge.MainActivity --es page macros`, or
 `--es run <macro> --es params "name=value"` to start a macro; `adb logcat -s MacroForge` for

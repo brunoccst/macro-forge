@@ -50,6 +50,8 @@ value), which is its default unless it gives another, and while it is set to it 
 global's value. Any other value is that macro's own, so each macro keeps its own config. The
 macro pack's copy of game.yaml is read first, so a new global reaches the phone with the pack.
 
+Each global on the Settings card shows "N macros use their own value" with a "Reset all to Global" button, and the card ends with "Reset every macro to Global". Both ask first (listing the macros and their values), then save "global" explicitly in every macro option that follows the global, including copies taken over from inner macros, and change nothing else. Any global a game declares gets this by itself.
+
 ```yaml
 globals:
   team: {default: current, choices: [current, 1, 2, 3], help: "the team to use"}

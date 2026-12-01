@@ -46,4 +46,23 @@ class GlobalsTest {
         assertEquals("skill_1", outer.params.getValue("m.skill_1").global)
         assertEquals(Globals.VALUE, outer.params.getValue("m.skill_1").default)
     }
+
+    @Test fun overridesListWhatHoldsItsOwnValue() {
+        val a = macro("  team: {default: 2, global: team}\n  skill_1: {choices: [auto, 1, 2], global: skill_1}\n  other: {default: 3}")
+        val b = FlowScenario.parse("name: b\nparams:\n  skill_1: {choices: [auto, 1, 2], global: skill_1}\nhandlers: {}\n", "b.yaml")
+        val saved = mapOf("m" to mapOf("skill_1" to "2"), "b" to mapOf("skill_1" to "global"))
+        val all = Globals.overrides(listOf(a, b), null) { saved[it].orEmpty() }
+        // a default of its own counts, a saved own value counts, "global" and plain options don't
+        assertEquals(listOf(Globals.Override("m", "team", "team", "2"), Globals.Override("m", "skill_1", "skill_1", "2")), all)
+        assertEquals(listOf("skill_1"), Globals.overrides(listOf(a, b), "skill_1") { saved[it].orEmpty() }.map { it.option })
+    }
+
+    @Test fun anInnerOptionCountsOnlyWithItsOwnSavedCopy() {
+        val inner = macro("  skill_1: {choices: [auto, 1, 2], global: skill_1}")
+        val outer = FlowScenario.parse("name: outer\nuses: [m]\nhandlers: {}\n", "outer.yaml")
+        InnerParams.link(listOf(inner, outer))
+        assertEquals(emptyList<Globals.Override>(), Globals.overrides(listOf(outer), null) { emptyMap() })
+        assertEquals(listOf(Globals.Override("outer", "m.skill_1", "skill_1", "1")),
+            Globals.overrides(listOf(outer), null) { mapOf("m.skill_1" to "1") })
+    }
 }

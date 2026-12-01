@@ -64,6 +64,48 @@ object Globals {
         }
     }
 
+    /** One option of one macro that has its own value instead of following a global parameter. */
+    data class Override(val macro: String, val option: String, val global: String, val value: String)
+
+    /**
+     * The options of [macros] that follow a global parameter ([key], or any when null) but hold
+     * their own value instead of "global". [saved] = a macro's saved options. An option takes its
+     * saved value, else its default (a macro can default to a fixed value). An option taken over
+     * from an inner macro counts only when the outer macro saved its own copy: unset, it follows
+     * the inner macro's, which is listed under that macro.
+     */
+    fun overrides(macros: Collection<Scenario>, key: String?, saved: (String) -> Map<String, String>): List<Override> {
+        val out = ArrayList<Override>()
+        for (s in macros) {
+            val own = saved(s.name)
+            for ((k, p) in s.params) {
+                val g = p.global ?: continue
+                if (key != null && g != key) continue
+                val v = own[k] ?: (if (p.from != null) continue else p.default)
+                if (v.trim() != VALUE) out += Override(s.name, k, g, v.trim())
+            }
+        }
+        return out
+    }
+
+    /** [overrides] of the macros installed on the phone. */
+    fun overrides(c: Context, key: String? = null): List<Override> =
+        overrides(Scenarios.all(c), key) { MacroParams.load(c, it) }
+
+    /**
+     * Put every option that follows [key] (every global when null) back on "global", in every
+     * macro: saved explicitly, because a default isn't always "global" and deleting the saved value
+     * would bring that default back. Nothing else changes. Returns how many options were reset.
+     */
+    fun resetAll(c: Context, key: String? = null): Int {
+        val found = overrides(c, key)
+        for ((macro, list) in found.groupBy { it.macro }) {
+            MacroParams.save(c, macro, MacroParams.load(c, macro) + list.associate { it.option to VALUE })
+        }
+        MacroLog.i("macros reset to global${key?.let { " ($it)" }.orEmpty()}: ${found.size} option(s) in ${found.map { it.macro }.toSet().size} macro(s)")
+        return found.size
+    }
+
     /** How the app shows the "global" choice of [p]: "Global (4)". */
     fun label(c: Context, p: Param): String = p.global?.let { g -> value(c, g)?.let { "Global ($it)" } } ?: "Global"
 }

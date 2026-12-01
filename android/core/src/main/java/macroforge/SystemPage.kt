@@ -277,12 +277,13 @@ class SystemPage(private val a: MainActivity) {
         globalsCard.addView(Ui.text(a, "Options many macros share, set once here. Each macro's option starts as \"Global\" and follows this value; set it on the macro itself (Macros page) to give that macro its own.", 12.5f, Ui.MUTED)
             .apply { setPadding(0, 0, 0, dp(4)) })
         val saved = Globals.saved(a)
-        for ((key, p) in defs) {
+        val overrides = runCatching { Globals.overrides(a) }.getOrDefault(emptyList())
+        fun drawOne(key: String, p: Param) {
             globalsCard.addView(Ui.divider(a))
             val value = saved[key] ?: p.default
             if (p.isBool) {
                 globalsCard.addView(switchRow(Ui.title(key), p.help, FlowScenario.typed(value) == true) { on -> Globals.set(a, key, on.toString()) })
-                continue
+                return
             }
             globalsCard.addView(Ui.text(a, Ui.title(key), 15f, bold = true))
             if (p.help.isNotBlank()) globalsCard.addView(Ui.text(a, p.help, 12.5f, Ui.MUTED))
@@ -292,7 +293,7 @@ class SystemPage(private val a: MainActivity) {
                     if (p.isNumber) inputType = InputType.TYPE_CLASS_NUMBER
                     onChange { Globals.set(a, key, it) }
                 })
-                continue
+                return
             }
             // choices as a row of pills: tap one to pick it
             var cur = value
@@ -317,6 +318,31 @@ class SystemPage(private val a: MainActivity) {
             paint()
             globalsCard.addView(android.widget.HorizontalScrollView(a).apply { isHorizontalScrollBarEnabled = false; addView(row) })
         }
+        for ((key, p) in defs) {
+            drawOne(key, p)
+            resetLine(key, Ui.title(key), overrides.filter { it.global == key })
+        }
+        resetLine(null, "every global", overrides)
+    }
+
+    /**
+     * "N macros use their own <what> · Reset all to Global" (nothing when none do). It asks first,
+     * listing the macros and their values, then puts every such option on "global" ([Globals.resetAll]).
+     */
+    private fun resetLine(key: String?, what: String, list: List<Globals.Override>) {
+        if (list.isEmpty()) return
+        val macros = list.map { it.macro }.toSet().size
+        val label = if (key == null) "Reset every macro to Global" else "Reset all to Global"
+        globalsCard.addView(Ui.text(a, "$macros macro${if (macros == 1) "" else "s"} use their own ${if (key == null) "values" else what.lowercase()}", 12.5f, Ui.MUTED).apply { setPadding(0, dp(8), 0, 0) })
+        globalsCard.addView(Ui.button(a, label) {
+            val body = list.groupBy { it.macro }.entries.joinToString("\n") { (m, l) ->
+                "$m: " + l.joinToString(", ") { (if (key == null) "${it.option} " else "") + it.value }
+            }
+            android.app.AlertDialog.Builder(a).setTitle(label).setMessage("These macros would follow the Global parameters again. This can't be undone.\n\n$body")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Reset") { _, _ -> Globals.resetAll(a, key); drawGlobals() }
+                .show()
+        })
     }
 
     /** Show the tab [id] (setup, claude, settings, updates, log). */
