@@ -25,16 +25,13 @@ class RoutineTest {
         assertEquals("start-game is not installed", Routine.skipAfter("start-game", null, required))
     }
 
-    @Test fun aFailedStepRunsTheRecoveryMacroBeforeTheNextOne() {
-        val stuck = "stuck on an unrecognised screen for 45s"
-        assertTrue(Routine.recoversAfter("daily-ads", stuck, null, "reset", true))
-        assertTrue(Routine.recoversAfter("daily-ads", "failed: no ad", null, "reset", true))
-        // nothing to recover: no recovery macro, finished step, last step, routine already skipping, or the recovery itself
-        assertFalse(Routine.recoversAfter("daily-ads", stuck, null, "", true))
-        assertFalse(Routine.recoversAfter("daily-ads", "finished", null, "reset", true))
-        assertFalse(Routine.recoversAfter("daily-ads", stuck, null, "reset", false))
-        assertFalse(Routine.recoversAfter("start-game", stuck, "start-game failed", "reset", true))
-        assertFalse(Routine.recoversAfter("reset", stuck, null, "reset", true))
+    @Test fun theRecoveryMacroRunsBetweenEveryPairOfSteps() {
+        assertTrue(Routine.recoversAfter("daily-ads", null, "reset", true))
+        // nothing to recover: no recovery macro, last step, routine already skipping, or the recovery itself
+        assertFalse(Routine.recoversAfter("daily-ads", null, "", true))
+        assertFalse(Routine.recoversAfter("daily-ads", null, "reset", false))
+        assertFalse(Routine.recoversAfter("start-game", "start-game failed", "reset", true))
+        assertFalse(Routine.recoversAfter("reset", null, "reset", true))
     }
 
     @Test fun gameProfileReadsTheRecoveryMacro() {

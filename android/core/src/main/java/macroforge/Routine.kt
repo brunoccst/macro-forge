@@ -54,9 +54,10 @@ object Routine {
 
     /**
      * Whether the routine runs its [recovery] macro (game.yaml `recovery_macro`, "" = none) after
-     * [step] ended on [reason]: only when the step failed, the routine isn't already skipping, and
-     * [moreSteps] still follow. It never runs after itself.
+     * [step]: between every pair of steps, whatever the step ended on, so the next one always
+     * starts on the same screen. Not when the routine is already skipping, when no step
+     * ([moreSteps]) follows, or after the recovery itself.
      */
-    fun recoversAfter(step: String, reason: String, skipping: String?, recovery: String, moreSteps: Boolean) =
-        recovery.isNotEmpty() && step != recovery && skipping == null && moreSteps && failed(reason)
+    fun recoversAfter(step: String, skipping: String?, recovery: String, moreSteps: Boolean) =
+        recovery.isNotEmpty() && step != recovery && skipping == null && moreSteps
 }

@@ -30,7 +30,8 @@ import org.snakeyaml.engine.v2.api.LoadSettings
  *                        skill_1..skill_4 = auto|1-4; sets `outcome` to won/lost/none; stops on a wipe)
  *   run: watch-ad | {macro: watch-ad, params: {ad_wait_s: expr}, until: [shop]}
  *                       (run another macro here, then go on: the basic macros are made for this. It ends
- *                        with its own stop, or when one of [until] (this macro's screens) shows; sets
+ *                        with its own stop, or when one of [until] (this macro's screens) has stayed in front for about 3 seconds, with no
+ *                        commercial between; sets
  *                        `result` to how it ended. A stop request or a safety stop ends this macro too.
  *                        This macro takes over the options of every macro it runs, as "<macro>.<option>"
  *                        (battle.skill_1), with no need to declare them: see [InnerParams])

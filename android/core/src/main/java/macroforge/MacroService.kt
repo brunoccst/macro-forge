@@ -154,11 +154,12 @@ class MacroService : Service() {
                     results += "$step: $reason"
                     if (reason == "stop requested") { routineEnd = reason; break }
                     if (reason.startsWith("safety stop")) { routineEnd = reason; MacroLog.i("${scenario.name}: safety stop, skipping the remaining steps"); break }
-                    // a failed step can leave the game on a screen the next steps don't know: the game's recovery macro
-                    // (game.yaml recovery_macro) clears it first, so one failure doesn't cascade
+                    // a step can leave the game on a screen the next steps don't know (a failed one, or one that
+                    // stopped early): the game's recovery macro (game.yaml recovery_macro) runs between every pair
+                    // of steps, so each starts from the same screen
                     val recovery = GameProfile.current.recoveryMacro
-                    if (Routine.recoversAfter(step, reason, Routine.skipAfter(step, reason, flow.required), recovery, i < flow.routineSteps.size - 1)) {
-                        MacroLog.i("${scenario.name}: $step failed, running $recovery before the next step")
+                    if (Routine.recoversAfter(step, Routine.skipAfter(step, reason, flow.required), recovery, i < flow.routineSteps.size - 1)) {
+                        MacroLog.i("${scenario.name}: $step ended, running $recovery before the next step")
                         val recovered = try { Scenarios.get(this, recovery) } catch (e: Exception) { MacroLog.e(e.message ?: "unknown macro"); null }
                         if (recovered != null) results += "$recovery (after $step): " + Runner.run(recovered, MacroParams.load(this, recovery), cap, this, source = source, routine = scenario.name)
                     }

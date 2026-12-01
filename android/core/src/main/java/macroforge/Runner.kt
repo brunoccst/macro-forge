@@ -428,6 +428,9 @@ object Scenarios {
 object Runner {
     /** How long a macro run inside another ignores the caller's screen still showing (see [runInside]). */
     const val UNTIL_GRACE_MS = 12_000L
+
+    /** How long the caller's screen must stay in front, with nothing else between, before `until:` counts it. */
+    const val UNTIL_STABLE_MS = 3_000L
     /** The screen stays on while a macro runs (released when it stops). */
     private const val MACRO_HOLD_MS = 12 * 3600_000L
     private val stopRequested = AtomicBoolean(false)
@@ -648,17 +651,21 @@ object Runner {
         // over), or after a grace time (it never did): not while the caller's screen still lingers
         val started = System.currentTimeMillis()
         var away = false
+        val gate = UntilGate(UNTIL_STABLE_MS)
         while (true) {
             if (stopRequested.get()) throw StopScenario("stop requested")
             waitWhilePaused(stopRequested)
             val frame = ctx.refresh()
             ctx.screen = ctx.vision.identify(frame, scenario.screens)
             if (ctx.screen == null && until.isNotEmpty()) {
+                val now = System.currentTimeMillis()
                 val back = ctx.vision.identify(frame, until)
                 if (back == null) away = true
-                else if (away || System.currentTimeMillis() - started > UNTIL_GRACE_MS) ctx.stop("back to $back")
-                else { Thread.sleep((scenario.tickS * 1000).toLong()); continue }
-            } else away = true
+                // the caller's screen counts only once it stayed (it flashes between two commercials of a group)
+                val stable = gate.seen(back, now)
+                if (stable != null && (away || now - started > UNTIL_GRACE_MS)) ctx.stop("back to $stable")
+                else if (back != null) { Thread.sleep((scenario.tickS * 1000).toLong()); continue }
+            } else { away = true; gate.reset() }
             if (ctx.screen != last) {
                 MacroLog.i("screen: ${ctx.screen ?: "unknown"}")
                 last = ctx.screen

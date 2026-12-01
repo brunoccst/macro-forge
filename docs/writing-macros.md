@@ -71,7 +71,7 @@ handlers:
   shop:
     - tap: shop_gift_button
     - wait: 3
-    - run: {macro: watch-ad, until: [shop]}   # its options (watch-ad.*) come along by themselves
+    - run: {macro: watch-ad, until: [shop]}   # the shop counts once it stays ~3 s; its options (watch-ad.*) come along by themselves
     - stop: "the gift: {result}"
 unknown: [{wait: 1}]
 ```
@@ -138,9 +138,10 @@ required: [open-app]   # it failed: skip to close-app instead of letting every s
 always: [close-app]
 ```
 
-When any step fails, the routine first runs the game's recovery macro (`recovery_macro:` in
-`game.yaml`, see game-profile.md) before the next step, so a screen the failed step left behind
-doesn't make the next steps fail too. The recovery run shows no outcome card of its own (it is
+Between every pair of steps, whatever the first one ended on, the routine runs the game's
+recovery macro (`recovery_macro:` in `game.yaml`, see game-profile.md), so a screen a step left
+behind (even one that "finished") doesn't make the next steps fail. It is quick when the game is
+already where it should be. The recovery run shows no outcome card of its own (it is
 listed as a step in the routine's card), and an outcome card still on screen closes as soon as any
 macro starts, so it never covers the game for the next step's Back presses.
 
