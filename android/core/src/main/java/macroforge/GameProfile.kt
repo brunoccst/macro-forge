@@ -59,7 +59,19 @@ data class GameProfile(
     val dailyResetUtcMin: Int? = null,
     /** The macro a routine runs after one of its steps fails (`recovery_macro: some-macro`), or "" for none. */
     val recoveryMacro: String = "",
+    /** What a walk that stops in front of a "!" may answer by itself (`blockers:`), see [Blockers]. */
+    val blockers: Blockers = Blockers(),
 ) {
+    /**
+     * Questions the game asks when the party stops in front of something that blocks a street (a "!"
+     * bubble above it). [bubble] are the templates of that "!"; a question whose text holds a rule's
+     * [Rule.phrase] is answered by tapping the rule's [Rule.button]. A rule with an [Rule.option] only
+     * counts while the running macro has that option switched on (items the game uses up).
+     */
+    data class Blockers(val bubble: List<String> = emptyList(), val rules: List<Rule> = emptyList()) {
+        data class Rule(val phrase: String, val button: String, val option: String = "")
+    }
+
     /** The run reports macros write: [title] of the Statistics section, [fields] in line order. */
     data class Reports(val title: String, val fields: List<ReportField>)
 
@@ -142,6 +154,14 @@ data class GameProfile(
                 },
                 dailyResetUtcMin = parseClock(str(y["daily_reset"])),
                 recoveryMacro = str(y["recovery_macro"]).trim(),
+                blockers = map(y["blockers"]).let { b ->
+                    Blockers(
+                        bubble = list(b["bubble"]),
+                        rules = (b["rules"] as? List<*>).orEmpty().map { map(it) }
+                            .filter { str(it["phrase"]).isNotEmpty() }
+                            .map { Blockers.Rule(str(it["phrase"]), str(it["button"]).ifEmpty { "Yes" }, str(it["option"])) },
+                    )
+                },
             )
         }
 
