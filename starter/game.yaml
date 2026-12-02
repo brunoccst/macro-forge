@@ -76,3 +76,12 @@ reports:
 # A macro option follows one with `global: <key>` (docs/game-profile.md), for example:
 # globals:
 #   team: {default: current, choices: [current, 1, 2, 3], help: "the team to use"}
+
+# a walk that stops with no battle and a "!" in front: the question it asks is answered when it
+# holds one of these phrases (the template of the "!" and the button to press); a rule with an
+# `option` only counts while the running macro has that option on (docs/game-profile.md)
+blockers:
+  bubble: [field_bubble]
+  rules:
+    - {phrase: "clear the rubble", button: "Yes"}
+    - {phrase: "use a bomb", button: "Yes", option: use_bombs}
