@@ -14,8 +14,11 @@ import macroforge.Ocr
  * Never answers while a purchase word is on screen ([GameProfile.buyWords]).
  */
 object BlockedWalk {
-    /** What the hook did: [cleared] = a rule answered it; [text] = the question's text (lowercased, plain words). */
-    data class Result(val cleared: Boolean, val text: String, val sawBubble: Boolean)
+    /**
+     * What the hook did: [cleared] = a rule answered it ([rule] is its phrase); [text] = the question's text
+     * (lowercased, plain words); [sawBubble] = there was a "!" to tap.
+     */
+    data class Result(val cleared: Boolean, val text: String, val sawBubble: Boolean, val rule: String = "")
 
     /** The first rule whose phrase [text] holds and whose option [enabled] says is on; null if none. */
     fun match(blockers: GameProfile.Blockers, text: String, enabled: (String) -> Boolean): GameProfile.Blockers.Rule? {
@@ -57,7 +60,7 @@ object BlockedWalk {
                 ctx.tapExact(button.center)
                 MacroLog.i("blocked walk: \"${rule.phrase}\" -> ${rule.button} (${text.take(80)})")
                 ctx.wait(2.5)
-                return Result(true, Ocr.norm(text), true)
+                return Result(true, Ocr.norm(text), true, rule.phrase)
             }
             ctx.wait(1.0)
         }
