@@ -34,6 +34,23 @@ object MapSweep {
         fun drag(from: Point, to: Point): Boolean
     }
 
+    /** One drag that moved the view: where it started and ended (fractions of the screen). */
+    data class Drag(val from: Point, val to: Point)
+
+    /**
+     * A [View] that remembers the drags that moved it, in order ([drags]). Sweep through it to learn the
+     * pans from the view a sweep started at to the view where something was found, then give them to
+     * [replay] on the next visit so the same map is reached with no searching.
+     */
+    class Recording(private val inner: View) : View {
+        val drags = ArrayList<Drag>()
+        override fun read() = inner.read()
+        override fun drag(from: Point, to: Point): Boolean = inner.drag(from, to).also { if (it) drags += Drag(from, to) }
+    }
+
+    /** Do [drags] one after the other on [view] (from the view they were recorded from); how many moved it. */
+    fun replay(view: View, drags: List<Drag>): Int = drags.count { view.drag(it.from, it.to) }
+
     /** Different starts tried for one pan before the view counts as being at an edge. */
     const val STARTS_PER_PAN = 3
     private const val MAX_PANS_PER_ROW = 40

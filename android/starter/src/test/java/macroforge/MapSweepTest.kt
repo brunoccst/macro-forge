@@ -103,4 +103,19 @@ class MapSweepTest {
         assertEquals(1.0, MapSweep.looseSimilarity("|zana", "Izana"), 1e-9)
         assertTrue(MapSweep.looseSimilarity("Izana", "Baruoki") < 0.5)
     }
+
+    @Test fun aRecordedPathReachesTheSameViewWithNoSearching() {
+        val labels = grid(2.4, 2.0)
+        val first = FakeMap(2.4, 2.0, 0.0, 0.0, labels)
+        val rec = MapSweep.Recording(first)
+        MapSweep.sweep(rec, safe) { read -> read.any { it.text == "Corner" } }
+        assertTrue(rec.drags.isNotEmpty())
+        // a fresh map at the same start, the recorded drags only: the label is in view
+        val again = FakeMap(2.4, 2.0, 0.0, 0.0, labels)
+        assertEquals(rec.drags.size, MapSweep.replay(again, rec.drags))
+        assertTrue(again.read().any { it.text == "Corner" })
+        assertEquals(first.ox, again.ox, 1e-9)
+        assertEquals(first.oy, again.oy, 1e-9)
+        assertEquals(rec.drags.size, again.drags)
+    }
 }
