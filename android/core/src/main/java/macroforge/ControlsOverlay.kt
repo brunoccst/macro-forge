@@ -54,6 +54,11 @@ class ControlsOverlay(private val service: InputService) {
     private val stop = round(R.drawable.overlay_stop, "Stop")
     private val restart = round(R.drawable.overlay_restart, "Restart")
     private val home = round(R.drawable.overlay_home, "Switch between the app and the game")
+    /** ⏺ starts recording a run played by hand (Recorder); while recording only ⏹ shows. */
+    private val record = pill("⏺ Record")
+    private val recordStop = pill("⏹ Stop recording").apply { visibility = View.GONE; setTextColor(Color.parseColor("#B71C1C")) }
+    private val recordListener: () -> Unit = { main.post { refresh() } }
+    private var wasRecording = false
     private val liveLog = LiveLogOverlay(service)
     private val liveListener: () -> Unit = { main.post { refresh() } }
     /** The selected macro (what ▶ starts); tap it to pick another. */
@@ -106,6 +111,8 @@ class ControlsOverlay(private val service: InputService) {
         buttons.addView(stop)
         buttons.addView(restart)
         buttons.addView(home)
+        buttons.addView(record)
+        buttons.addView(recordStop)
         handleRoot.addView(handle)
         // the handle's window is sized once, to the handle
         val any = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
@@ -126,6 +133,8 @@ class ControlsOverlay(private val service: InputService) {
         restart.setOnClickListener { service.startService(MacroService.intent(service, MacroService.ACTION_RESTART)) }
         home.setOnClickListener { if (MainActivity.inFront) openGame() else openApp() }
         selected.setOnClickListener { togglePicker() }
+        record.setOnClickListener { startRecording() }
+        recordStop.setOnClickListener { stopRecording() }
         dragAndFold()
         refresh()
     }
@@ -135,12 +144,14 @@ class ControlsOverlay(private val service: InputService) {
         runCatching { wm.addView(handleRoot, handleParams) }.onFailure { MacroLog.e("could not show the controls", it) }
         if (!isFolded) placePanel()
         Runner.listeners += listener
+        Recorder.listeners += recordListener
         LiveLog.listeners += liveListener
         liveLog.start()
     }
 
     fun hide() {
         Runner.listeners -= listener
+        Recorder.listeners -= recordListener
         LiveLog.listeners -= liveListener
         liveLog.stop()
         buttons.animate().cancel()
@@ -223,6 +234,35 @@ class ControlsOverlay(private val service: InputService) {
         }
         // the macro's options as they are now (they save as soon as they change on the Macros page)
         service.startService(LastRun.intent(service, last.first, MacroParams.load(service, last.first)))
+    }
+
+    /** ⏺: start recording (the game keeps getting every touch; the app reads them through its own ADB). */
+    private fun startRecording() {
+        if (Runner.isRunning) { MacroLog.i("stop the macro before recording"); return }
+        if (picker.visibility == View.VISIBLE) { picker.visibility = View.GONE; relayout() }
+        record.isEnabled = false
+        Thread {
+            val err = Recorder.start(service)
+            main.post {
+                record.isEnabled = true
+                if (err != null) MacroLog.i("recording: $err") else MacroLog.i("recording: play as usual, then ⏹")
+            }
+        }.start()
+    }
+
+    /** ⏹: stop recording and ask for a name. */
+    private fun stopRecording() {
+        recordStop.isEnabled = false
+        Thread {
+            val r = Recorder.stop(service)
+            main.post {
+                recordStop.isEnabled = true
+                val dir = r.dir
+                if (dir == null) { MacroLog.i("recording: ${r.message}"); return@post }
+                service.startActivity(Intent(service, RecordingActivity::class.java)
+                    .putExtra(RecordingActivity.EXTRA_DIR, dir.path).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+        }.start()
     }
 
     /** Bring the app's own screen to the front (the macro, if any, keeps running). */
@@ -329,9 +369,18 @@ class ControlsOverlay(private val service: InputService) {
             setFolded(wasRunning, animate = true)
         }
         when {
+            Recorder.isRecording -> ring.set(SpinnerRing.Mode.STILL, Color.parseColor("#E53935"))
             Runner.isPaused -> ring.set(SpinnerRing.Mode.STILL, PAUSED)
             Runner.isRunning -> ring.set(SpinnerRing.Mode.SPIN, RUNNING)
             else -> ring.set(SpinnerRing.Mode.OFF, Color.TRANSPARENT)
+        }
+        // while recording only ⏹ shows: the other buttons would be recorded over
+        val recording = Recorder.isRecording
+        if (recording != wasRecording) {
+            wasRecording = recording
+            for (v in listOf(selected, playPause, stop, restart, home, record)) v.visibility = if (recording) View.GONE else View.VISIBLE
+            recordStop.visibility = if (recording) View.VISIBLE else View.GONE
+            if (recording) picker.visibility = View.GONE
         }
         val pause = Runner.isRunning && !Runner.isPaused
         playPause.background = if (pause) pauseIcon else playIcon

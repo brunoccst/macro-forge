@@ -61,7 +61,27 @@ data class GameProfile(
     val recoveryMacro: String = "",
     /** What a walk that stops in front of a "!" may answer by itself (`blockers:`), see [Blockers]. */
     val blockers: Blockers = Blockers(),
+    /** What a recording of a manual run keeps besides the touches (`recording:`), see [Recording]. */
+    val recording: Recording = Recording(),
 ) {
+    /**
+     * What a recording (Recorder.kt) keeps besides the touches: a frame of the screen every [frameMs],
+     * the screen's text lines that match one of [text] (regular expressions, case ignored: e.g. the
+     * banner that shows an item was picked up), and the frames whose text matches one of [mapViews]
+     * (an area map the player opened), kept as map views. Without `recording:` in game.yaml the defaults apply.
+     */
+    data class Recording(
+        val frameMs: Long = 500,
+        val text: List<String> = listOf("obtained", "received", "acquired"),
+        val mapViews: List<String> = listOf("area map", "world map"),
+    ) {
+        private fun matcher(patterns: List<String>) = patterns.mapNotNull { runCatching { Regex(it, RegexOption.IGNORE_CASE) }.getOrNull() }
+        private val textRx by lazy { matcher(text) }
+        private val mapRx by lazy { matcher(mapViews) }
+        fun matchesText(line: String) = textRx.any { it.containsMatchIn(line) }
+        fun matchesMap(line: String) = mapRx.any { it.containsMatchIn(line) }
+    }
+
     /**
      * Questions the game asks when the party stops in front of something that blocks a street (a "!"
      * bubble above it). [bubble] are the templates of that "!"; a question whose text holds a rule's
@@ -154,6 +174,14 @@ data class GameProfile(
                 },
                 dailyResetUtcMin = parseClock(str(y["daily_reset"])),
                 recoveryMacro = str(y["recovery_macro"]).trim(),
+                recording = map(y["recording"]).let { r ->
+                    val d = Recording()
+                    Recording(
+                        frameMs = (r["frame_ms"] as? Number)?.toLong()?.coerceIn(200, 5000) ?: d.frameMs,
+                        text = if (r.containsKey("text")) list(r["text"]) else d.text,
+                        mapViews = if (r.containsKey("map_views")) list(r["map_views"]) else d.mapViews,
+                    )
+                },
                 blockers = map(y["blockers"]).let { b ->
                     Blockers(
                         bubble = list(b["bubble"]),

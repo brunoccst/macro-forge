@@ -4,5 +4,5 @@
 
 ## Claude only
 
-- The procedures in `.claude/skills/` are your skills: use `capture-templates` for the task
-  AGENTS.md section 7 lists.
+- The procedures in `.claude/skills/` are your skills: use `capture-templates` and `record-run` for the
+  tasks AGENTS.md section 7 lists.

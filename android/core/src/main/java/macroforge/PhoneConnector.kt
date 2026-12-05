@@ -216,7 +216,8 @@ object PhoneConnector {
     }
 
     /** Tools that don't need the screen on (macro files, updates). */
-    private val NO_SCREEN = setOf("list_templates", "list_macros", "read_macro", "save_macro", "delete_macro", "update_app", "update_macros", "stuck_screenshot")
+    private val NO_SCREEN = setOf("list_templates", "list_macros", "read_macro", "save_macro", "delete_macro", "update_app", "update_macros", "stuck_screenshot",
+        "list_recordings", "read_recording", "delete_recording")
 
     /** Tools that touch the screen: not while a macro is driving it. */
     private val DRIVES = setOf("tap", "swipe", "back", "walk", "launch_game")
@@ -225,6 +226,9 @@ object PhoneConnector {
         lastCall = System.currentTimeMillis()
         if (Runner.isRunning && name in DRIVES) {
             return ToolResult("a macro (${Runner.current}) is running; use macro_status, or stop_macro first", isError = true)
+        }
+        if (Recorder.isRecording && name in DRIVES) {
+            return ToolResult("the user is recording a run by hand: don't tap or swipe; call stop_recording when they are done", isError = true)
         }
         stop.set(false)
         if (!Runner.isRunning) MacroLog.show("Claude (connector): $name") // a running macro keeps its own status line
@@ -254,6 +258,11 @@ object PhoneConnector {
                 "delete_macro" -> t.deleteMacro(a)
                 "launch_game" -> t.launchGame()
                 "floating_controls" -> t.floatingControls(a)
+                "start_recording" -> t.startRecording()
+                "stop_recording" -> t.stopRecording(a)
+                "list_recordings" -> t.listRecordings()
+                "read_recording" -> t.readRecording(a)
+                "delete_recording" -> t.deleteRecording(a)
                 "update_app" -> updateApp(t.app, a)
                 "update_macros" -> updateMacros(t.app)
                 else -> ToolResult("unknown tool $name", isError = true)
@@ -355,6 +364,14 @@ object PhoneConnector {
         McpServer.McpTool("floating_controls", "Fold or unfold this app's floating buttons near the right edge (never tap them), or see whether they are folded and the area they cover. " +
             "Unfolded they block game taps under them; tap and swipe fold them by themselves when needed.",
             mapOf("action" to mapOf("type" to "string", "enum" to listOf("fold", "unfold", "status"), "description" to "default status")), listOf("action")),
+        McpServer.McpTool("start_recording", "Start recording a run the USER plays by hand on the phone (needs the one-time Wireless debugging pairing; if it isn't set up the phone shows the setup and this says so). The app keeps every touch (taps, holds, turning swipes), a frame of the screen every 0.5 s, the text of item banners and the area map views. Tell the user to play, then stop with stop_recording. Taps and swipes by you are refused while it runs.", emptyMap()),
+        McpServer.McpTool("stop_recording", "Stop the recording and keep it on the phone under a name. It never leaves the phone except through read_recording.",
+            mapOf("name" to str("lowercase letters, digits, - and _, e.g. dungeon-map-1")), listOf("name")),
+        McpServer.McpTool("list_recordings", "The recordings saved on the phone, with their size.", emptyMap()),
+        McpServer.McpTool("read_recording", "A saved recording as JSON: gestures (down_ms, gap_ms, dur_ms, points [ms since the press, x, y as screen fractions], label = the text under a tap), lines (banner texts that matched, with the time), map_views (times the area map was open). Save the JSON to a file and split it into taps, holds and turns with tools/macroforge_recording.py. With frame_ms or map_view it returns a picture instead: the frame nearest to that time, or the Nth map view.",
+            mapOf("name" to str("recording name"), "points" to mapOf("type" to "boolean", "description" to "include each move's points (default true)"),
+                "frame_ms" to int("a picture: the frame nearest to this many ms after the start"), "map_view" to int("a picture: the Nth (from 0) map view")), listOf("name")),
+        McpServer.McpTool("delete_recording", "Delete a saved recording from the phone.", mapOf("name" to str("recording name")), listOf("name")),
         McpServer.McpTool("update_app", "Update the ${GameProfile.current.appName} app itself to the newest CI build of a GitHub branch of ${GameProfile.current.repo}, with no taps from the user. The app restarts; the connector is back in about 90 s.",
             mapOf("branch" to str("branch whose build to install, e.g. main (default: the branch the phone follows now)"))),
         McpServer.McpTool("update_macros", "Download the newest macro pack (macros, templates, data files) published by CI for the branch the phone follows (falls back to main). No app restart.", emptyMap()),

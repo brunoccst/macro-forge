@@ -39,6 +39,12 @@ safety:
   shop_close: shop_close_button
   shop_safe: [shop_close_button, dialog_close_button]
 
+# what a recording of a run played by hand keeps (docs/recording.md); these are the defaults
+recording:
+  frame_ms: 500
+  text: [obtained, received, acquired]
+  map_views: [area map, world map]
+
 # how the app groups macros (a macro's group: and its folder in macros/), in tab order;
 # icon = one of the app's own drawn icons (res/drawable/ic_<icon>.xml)
 groups:

@@ -85,6 +85,14 @@ dependencies {
     // the phone connector: WebSocket to the relay (OkHttp), MCP JSON-RPC (Jackson)
     api("com.squareup.okhttp3:okhttp:4.12.0")
     api("com.fasterxml.jackson.core:jackson-databind:2.19.4")
+    // the app's own ADB (Wireless debugging pairing + shell): reads the touchscreen while a run is recorded.
+    // libadb-android is GPL-3.0-or-later OR Apache-2.0, used here under Apache-2.0
+    implementation("com.github.MuntashirAkon:libadb-android:3.1.1")
+    // TLS 1.3 + exportKeyingMaterial for pairing: Android's own Conscrypt hides that method
+    // (blocked hidden API), so bundle Conscrypt; libadb-android uses it when present
+    implementation("org.conscrypt:conscrypt-android:2.5.3")
+    // a self-signed certificate for the ADB key (pairing over TLS)
+    implementation("org.bouncycastle:bcpkix-jdk15to18:1.81")
     testImplementation("junit:junit:4.13.2")
 }
 

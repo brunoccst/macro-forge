@@ -74,6 +74,17 @@
             android:name=".ApprovalReceiver"
             android:exported="false" />
 
+        <!-- recording a run: pair the app's own ADB with Wireless debugging (once), and name a recording -->
+        <activity
+            android:name=".AdbSetupActivity"
+            android:exported="false" />
+        <receiver
+            android:name=".AdbPairReceiver"
+            android:exported="false" />
+        <activity
+            android:name=".RecordingActivity"
+            android:exported="false" />
+
         <!-- screen capture runs in a foreground service (required for MediaProjection) -->
         <service
             android:name=".MacroService"

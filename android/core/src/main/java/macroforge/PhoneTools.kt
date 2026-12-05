@@ -274,6 +274,7 @@ class PhoneTools(
     /** Start a macro in the background and return at once (the connector: tool calls time out after 240 s). */
     fun startMacro(input: Map<String, Any?>): ToolResult {
         if (Runner.isRunning) return ToolResult("a macro is already running (${Runner.current}); see macro_status or stop_macro", isError = true)
+        if (Recorder.isRecording) return ToolResult("a recording is running: stop_recording first", isError = true)
         val (s, given) = macro(input)
         Background.result = null
         Background.name = s.name
@@ -392,6 +393,50 @@ class PhoneTools(
         val s = Scenarios.parseAll(MacroLibrary.files(app)).firstOrNull { it.name == name } as? FlowScenario
             ?: return ToolResult("no macro named '$name' (see list_macros)", isError = true)
         return ToolResult(MacroLibrary.files(app).open(s.source).bufferedReader().use { it.readText() })
+    }
+
+    // --- recording a run played by hand (Recorder.kt) -------------------------------------------
+
+    /** Start recording the user's own play: the touches (through the app's ADB), a frame every 0.5 s, banner text, map views. */
+    fun startRecording(): ToolResult {
+        val err = Recorder.start(app)
+        return if (err != null) ToolResult(err, isError = true)
+        else ToolResult("recording. The user plays by hand on the phone now; don't tap or swipe (those tools are refused meanwhile). " +
+            "When they say they are done, call stop_recording with a name (or they tap the red stop button on the floating buttons).")
+    }
+
+    /** Stop recording and keep it on the phone under [name] (lowercase letters, digits, - and _). */
+    fun stopRecording(input: Map<String, Any?>): ToolResult {
+        val name = input["name"]?.toString()?.let { Recorder.suggestName(it) }.orEmpty()
+        if (!Recorder.validName(name)) return ToolResult("name needed: lowercase letters, digits, - and _ (e.g. dungeon-map-1); still recording", isError = true)
+        val r = Recorder.stop(app)
+        val dir = r.dir ?: return ToolResult(r.message, isError = true)
+        Recorder.save(app, dir, name)
+        return ToolResult("saved recording '$name' on the phone. Read it with read_recording (the moves, text lines and map views as JSON; frames by time).")
+    }
+
+    fun listRecordings() = ToolResult(Recorder.describe(app))
+
+    fun deleteRecording(input: Map<String, Any?>): ToolResult {
+        val name = input["name"]?.toString().orEmpty()
+        return if (Recorder.delete(app, name)) ToolResult("deleted recording '$name'") else ToolResult("no recording named '$name' (see list_recordings)", isError = true)
+    }
+
+    /**
+     * A recording's JSON text (moves with points, "lines" = banner text with the time it showed, "map_views" =
+     * the times the area map was open), or one of its frames as a picture: [frame_ms] = the frame nearest to that
+     * time since the start, [map_view] = the Nth map view.
+     */
+    fun readRecording(input: Map<String, Any?>): ToolResult {
+        val name = input["name"]?.toString().orEmpty()
+        val ms = num(input["frame_ms"])?.toLong()
+        val view = num(input["map_view"])?.toInt()
+        if (ms != null || view != null) {
+            val (at, bytes) = Recorder.frame(app, name, ms, view) ?: return ToolResult("no such frame in '$name' (see read_recording without frame_ms)", isError = true)
+            return ToolResult("frame of '$name' at ${at} ms after the start", android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP))
+        }
+        val text = Recorder.read(app, name, input["points"] != false) ?: return ToolResult("no recording named '$name' (see list_recordings)", isError = true)
+        return ToolResult(text)
     }
 
     // --- helpers ---------------------------------------------------------------------------

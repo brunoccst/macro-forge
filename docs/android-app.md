@@ -39,7 +39,7 @@ A sidebar (≡ at the top left) switches between four pages, all in `MainActivit
   without the parts inside them), per run and as a share of the time; each run's card, the
   outcome message (and macro_status) and one `time:` log line at the end name the top ones.
   A routine's outcome gives each step's duration.
-- **System** (`SystemPage.kt`), in tabs: Setup (taps, screen capture), Claude (the phone
+- **System** (`SystemPage.kt`), in tabs: Setup (taps, screen capture, and Recording: whether the app is paired with Wireless debugging and whether that is on, `docs/recording.md`), Claude (the phone
   connector and what Claude may do), Settings (with the Global parameters, `Globals.kt`, and the buttons that put every macro back on them), Updates and Log.
 
 From adb: `am start -n <application_id>/macroforge.MainActivity --es page macros`, or
@@ -142,3 +142,7 @@ in the first place.
 
 The connector's `save_template` saves a box of the current screen as a template in the app's
 storage, usable in macros by name: `found('my_button')`, `tap: my_button`.
+
+## Recording a run
+
+⏺ on the floating buttons (and the connector's `start_recording`) records a run the user plays by hand: touches through the app's own ADB, frames, banner text, map views. See `recording.md`. Code: `Recorder.kt`, `AppAdb.kt`, `TouchLog.kt`, `AdbSetupActivity.kt`, `RecordingActivity.kt`.
