@@ -23,6 +23,7 @@ class SystemPage(private val a: MainActivity) {
 
     private lateinit var tapsStatus: TextView
     private lateinit var captureStatus: TextView
+    private lateinit var recordingStatus: TextView
     private lateinit var tapsButton: TextView
     private lateinit var captureButton: TextView
     private lateinit var connectorStatus: TextView
@@ -84,6 +85,15 @@ class SystemPage(private val a: MainActivity) {
             captureButton = Ui.button(a, "Allow screen capture", primary = true) { a.requestCapture() }
             addView(captureButton)
             addView(Ui.button(a, "Turn off screen capture", color = Ui.MUTED) { a.startService(MacroService.intent(a, MacroService.ACTION_SHUTDOWN)) })
+        })
+        // recording a run (⏺): needs the app's own ADB paired with Wireless debugging (Recorder.kt)
+        into.addView(Ui.section(a, "Recording"))
+        into.addView(Ui.card(a).apply {
+            recordingStatus = Ui.text(a, "", 13f)
+            addView(recordingStatus)
+            addView(Ui.text(a, "Record a run you play by hand (⏺ on the floating buttons, or Claude's start_recording) so it can be turned into a fixed macro. " +
+                "The app reads your touches through Android's Wireless debugging, paired once.", 12.5f, Ui.MUTED).apply { setPadding(0, dp(6), 0, 0) })
+            addView(Ui.button(a, "Set up recording") { a.startActivity(Intent(a, AdbSetupActivity::class.java)) })
         })
 
         // --- Claude: the phone connector ---------------------------------------------------
@@ -402,6 +412,7 @@ class SystemPage(private val a: MainActivity) {
     }
 
     fun refreshSetup(taps: Boolean, capture: Boolean) {
+        recordingStatus.text = AppAdb.status(a)
         tapsStatus.text = if (taps) "✓  Taps are on" else "Taps are off"
         tapsStatus.setTextColor(if (taps) Ui.GOOD else Ui.TEXT)
         tapsButton.visibility = if (taps) View.GONE else View.VISIBLE

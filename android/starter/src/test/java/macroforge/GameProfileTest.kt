@@ -43,4 +43,22 @@ class GameProfileTest {
         assertTrue(text.startsWith("These tools control Some Game, a mobile game"))
         assertTrue(p.claude.howToWork.all { "- $it" in text })
     }
+
+    @Test fun recordingDefaultsWhenTheProfileHasNone() {
+        val r = GameProfile.parse("name: Other Game\n").recording
+        assertEquals(500L, r.frameMs)
+        assertTrue(r.matchesText("Obtained a gem x1"))
+        assertTrue(r.matchesMap("Area Map"))
+        assertTrue(!r.matchesText("Attack"))
+    }
+
+    @Test fun recordingFieldsComeFromTheProfile() {
+        val r = GameProfile.parse("recording: {frame_ms: 300, text: ['^got '], map_views: []}\n").recording
+        assertEquals(300L, r.frameMs)
+        assertTrue(r.matchesText("Got a key"))
+        assertTrue(!r.matchesText("Obtained a gem"))
+        assertTrue(!r.matchesMap("Area Map"))
+        // a broken pattern is skipped, the others still work
+        assertTrue(GameProfile.parse("recording: {text: ['(', 'ok']}\n").recording.matchesText("ok"))
+    }
 }

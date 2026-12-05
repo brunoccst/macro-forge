@@ -54,6 +54,7 @@ Run these from the repository root.
 | `android/starter/` and `starter/` | A made-up example game and its app, to copy when starting a new game app |
 | `relay/` | The Cloudflare Worker that gives the phone connector a public HTTPS address (`relay/README.md`) |
 | `tools/macroforge_pack.py` | Checks a game's macros and builds the macro pack the app downloads |
+| `tools/macroforge_recording.py` | Splits a recording of a run played by hand into taps, holds, flicks and turns (`docs/recording.md`) |
 | `docs/writing-macros.md` | The macro format |
 | `docs/game-profile.md` | The `game.yaml` fields |
 | `docs/android-app.md` | The Android app |
@@ -129,6 +130,7 @@ other agent MUST open the matching `SKILL.md` and follow its steps in order.
 | Task | Procedure |
 |---|---|
 | Capture missing screen templates from the live phone | `.claude/skills/capture-templates/SKILL.md` |
+| Record a run the user plays by hand and read it back | `.claude/skills/record-run/SKILL.md` |
 
 ## 8. Git, pull requests and CI
 
