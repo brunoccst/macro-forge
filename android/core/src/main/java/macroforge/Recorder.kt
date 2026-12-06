@@ -235,6 +235,27 @@ object Recorder {
         private val lines = ArrayList<Line>()
         private val mapViews = ArrayList<Pair<Long, String>>()
 
+        /** The templates that mark a map view (`recording.map_view_templates`); null when there are none or they can't be loaded. */
+        private val mapVision: Vision? by lazy {
+            if (profile.mapViewTemplates.isEmpty()) return@lazy null
+            runCatching {
+                val files = MacroLibrary.files(context)
+                val folders = (listOf("templates/common") + files.list("templates").filter { it != "common" }.map { "templates/$it" }).toTypedArray()
+                Vision(Library.load(files, *folders).apply { addDir(Scenarios.userTemplates(context)) })
+            }.onFailure { MacroLog.e("recording: map view templates not loaded", it) }.getOrNull()
+        }
+
+        /** True when [small] (a BGR frame) shows one of the map view templates. */
+        private fun showsMapMark(small: Mat): Boolean {
+            val v = mapVision ?: return false
+            val gray = Mat()
+            Imgproc.cvtColor(small, gray, Imgproc.COLOR_BGR2GRAY)
+            val frame = Frame(gray)
+            try {
+                return profile.mapViewTemplates.any { n -> runCatching { v.find(frame, n) != null }.getOrDefault(false) }
+            } finally { gray.release() }
+        }
+
         fun problem(): String? = failed
 
         fun start() {
@@ -304,6 +325,7 @@ object Recorder {
                         val name = "f%07d.jpg".format(ms)
                         Imgcodecs.imwrite(File(frames, name).path, small, MatOfInt(Imgcodecs.IMWRITE_JPEG_QUALITY, 75))
                         val read = runCatching { readLines(small) }.getOrDefault(emptyList())
+                        val marked = showsMapMark(small)
                         small.release()
                         val own = LiveLog.area
                         for (l in read) {
@@ -315,7 +337,7 @@ object Recorder {
                                 seen[key] = ms
                             }
                         }
-                        if (read.any { profile.matchesMap(it.text) } && ms - lastMap > MAP_AGAIN_MS) { mapViews += ms to name; lastMap = ms }
+                        if ((marked || read.any { profile.matchesMap(it.text) }) && ms - lastMap > MAP_AGAIN_MS) { mapViews += ms to name; lastMap = ms }
                     } finally {
                         mat.release()
                     }

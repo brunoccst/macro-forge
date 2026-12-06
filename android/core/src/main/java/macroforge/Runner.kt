@@ -54,7 +54,8 @@ class Context(
     val timings: Timings = Timings(),
 ) {
     /** Time [block] as the part [label] of the run ([Timings]): e.g. a dungeon's map, a leg, a battle. */
-    fun <T> timed(label: String, block: () -> T): T = timings.timed(label, block)
+    /** Time [block] as the part [label]; [parMs] = how long one run of it should take (shown when it runs well over). */
+    fun <T> timed(label: String, parMs: Long = 0, block: () -> T): T = timings.timed(label, parMs, block)
 
     val stats = LinkedHashMap<String, Int>()
     /** What the macro got (rewards, items), for the outcome message and the Statistics page. */

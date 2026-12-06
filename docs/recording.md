@@ -12,8 +12,10 @@ macro or route (the game app's own converter does that; macro-forge only records
 - **Text lines**: the text on each frame is read (OCR); lines that match a pattern from
   `recording.text` (default: obtained, received, acquired) are kept with the time they showed.
   Games use it for the banner that shows an item was picked up.
-- **Map views**: frames whose text matches `recording.map_views` (default: area map, world map)
-  are listed as map views: the area map the player opened, to check positions against.
+- **Map views**: frames whose text matches `recording.map_views` (default: area map, world map),
+  or that show one of the templates in `recording.map_view_templates` (for a map that shows no
+  words, only a mark: capture a small crop of the mark), are listed as map views: the area map the
+  player opened, to check positions against.
 
 Everything stays **on the phone** (the app's external files folder, `recordings/<name>/`). The frames
 are screenshots of an account: never commit them. An agent gets the moves, lines and map views as
@@ -55,6 +57,31 @@ flicks and swipes that turn without lifting (notation in the file's docstring):
 python tools/macroforge_recording.py summary recording.json
 python tools/macroforge_recording.py steps recording.json --timeline
 ```
+
+### Legs and compare
+
+`legs` cuts the run into stretches that each end at a tap with a label or at a banner line, with
+the time of each. A stretch shorter than `--min-leg` seconds (default 2) folds into the next, so
+a tap and the banner it brings make one leg.
+
+```
+python tools/macroforge_recording.py legs recording.json
+python tools/macroforge_recording.py compare recording.json run.json --map names.json
+```
+
+`compare` puts the legs beside a macro run: `run.json` is the run's timed parts (the `times` of a
+run report, `{"path": [ms, n]}`), `names.json` maps a regular expression for a leg's name to the
+last name of a timed part (`{"shop|exchange": "shop"}`; the game side keeps this file). Legs that
+map to the same part add up; an inner part is not counted twice. The table lists manual time,
+macro time and the ratio, the biggest loss first, and the legs no name matched.
+
+## Par times
+
+A timed part can carry a par, the time one run of it should take: `ctx.timed("map 2", parMs = n) { ... }`
+(logic code) or `Timings.timed(label, parMs, block)`. The par is saved with the run. The run's
+outcome adds an "Over par:" line naming the parts whose run took more than 1.5 times their par
+(with by how much), and Statistics lists them under "Parts over their par". Game apps take the
+pars from their recordings.
 
 The procedure is `.claude/skills/record-run/SKILL.md`.
 

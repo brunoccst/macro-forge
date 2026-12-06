@@ -215,6 +215,18 @@ class StatsPage(private val a: MainActivity) {
             })
         }
 
+        // parts that ran well over their par, on average over the timed runs
+        val late = if (timed.isNotEmpty()) Timings.over(Timings.sum(timed.map { it.times })) else emptyList()
+        if (late.isNotEmpty()) {
+            detail.addView(Ui.section(a, "Parts over their par"))
+            detail.addView(Ui.card(a).apply {
+                addView(Charts.table(a, late.take(10).map { (path, avg, par) ->
+                    path.substringAfterLast(Timings.SEP) to "${RunStats.duration(avg)} a run · par ${RunStats.duration(par)} · +${RunStats.duration(avg - par)}"
+                }))
+                addView(Ui.text(a, "A part is listed when a run takes more than 1.5 times its par on average.", 12f, Ui.MUTED).apply { setPadding(0, dp(8), 0, 0) })
+            })
+        }
+
         if (s.counts.isNotEmpty()) {
             detail.addView(Ui.section(a, "Counted over all runs"))
             detail.addView(Ui.card(a).apply {
@@ -274,6 +286,7 @@ class StatsPage(private val a: MainActivity) {
         if (bits.isNotEmpty()) addView(Ui.text(a, bits.joinToString(" · "), 12.5f).apply { setPadding(0, dp(4), 0, 0) })
         for (rep in r.reports) more.addView(Ui.text(a, RunSummary.reportLine(rep), 12.5f, Ui.MUTED).apply { setPadding(0, dp(6), 0, 0) })
         RunSummary.timeLine(r, top = 8)?.let { more.addView(Ui.text(a, it, 12.5f, Ui.MUTED).apply { setPadding(0, dp(6), 0, 0) }) }
+        RunSummary.overParLine(r, top = 8)?.let { more.addView(Ui.text(a, it, 12.5f, Ui.MUTED).apply { setPadding(0, dp(6), 0, 0) }) }
         addView(more)
         setOnClickListener {
             val open = more.visibility != View.VISIBLE

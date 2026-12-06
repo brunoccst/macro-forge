@@ -61,4 +61,9 @@ class GameProfileTest {
         // a broken pattern is skipped, the others still work
         assertTrue(GameProfile.parse("recording: {text: ['(', 'ok']}\n").recording.matchesText("ok"))
     }
+
+    @Test fun mapViewTemplatesComeFromTheProfile() {
+        assertTrue(GameProfile.parse("recording: {map_view_templates: [area_map_corner]}\n").recording.mapViewTemplates == listOf("area_map_corner"))
+        assertTrue(GameProfile.parse("name: x\n").recording.mapViewTemplates.isEmpty())
+    }
 }

@@ -44,6 +44,7 @@ recording:
   frame_ms: 500
   text: [obtained, received, acquired]
   map_views: [area map, world map]
+  map_view_templates: []   # template names whose mark shows on a map that has no words
 
 # how the app groups macros (a macro's group: and its folder in macros/), in tab order;
 # icon = one of the app's own drawn icons (res/drawable/ic_<icon>.xml)
