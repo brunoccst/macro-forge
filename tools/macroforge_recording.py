@@ -6,6 +6,9 @@ the frames and the touches are the user's account). This module reads that file:
 
     python tools/macroforge_recording.py summary recording.json     one line per move
     python tools/macroforge_recording.py steps recording.json       the same as JSON (``--timeline`` adds banner lines)
+    python tools/macroforge_recording.py legs recording.json        the run cut into legs, each with its time
+    python tools/macroforge_recording.py compare recording.json run.json --map names.json
+                                                                     manual time against a macro run, leg by leg
 
 recording.json (version 2)::
 
@@ -23,6 +26,8 @@ What this module makes of it:
 
 - :func:`moves`: each gesture classified as tap / long press / walk / flick / swipe.
 - :func:`timeline`: the moves and the banner lines in time order.
+- :func:`legs`: the run cut into legs, each ending at a labelled tap or a banner, with its time.
+- :func:`compare`: those legs beside the timed parts of a macro run (names mapped by the game side).
 
 Walk moves use the notation "R 1180" / "L 2950" = hold right/left that many ms, "U" / "D" = flick
 up/down. A swipe that turns without lifting adds "+U 400" / "+L 720": keep the finger down and
@@ -36,6 +41,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import re
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -275,14 +281,145 @@ def timeline(rec: Recording) -> list[dict]:
     return sorted(items, key=lambda it: (it["t"], 0 if it["type"] == "move" else 1))
 
 
+# a leg shorter than this folds into the next one (a tap and its banner come within a moment)
+LEG_MIN_MS = 2000
+
+
+@dataclass
+class Leg:
+    """One stretch of the run: from the previous cut to a labelled tap or a banner."""
+    name: str                       # what ended it: the tap's label or the banner's text (joined with " + " when folded)
+    start_ms: int
+    end_ms: int
+    moves: list[str] = field(default_factory=list)   # the hold tokens and taps in it, e.g. "L 1800", "U", "tap"
+
+    @property
+    def ms(self) -> int:
+        return self.end_ms - self.start_ms
+
+    def as_dict(self) -> dict:
+        return {"name": self.name, "start_ms": self.start_ms, "end_ms": self.end_ms, "ms": self.ms, "moves": self.moves}
+
+
+def legs(rec: Recording, min_ms: int = LEG_MIN_MS) -> list[Leg]:
+    """Cut the run into legs.
+
+    A cut is a tap with a label (the text under it) or a banner line; a map view is no cut. A leg
+    shorter than ``min_ms`` folds into the next one, so a tap and its banner make one leg. What is
+    left after the last cut (the walk out, the results) is a last leg named "end".
+    """
+    ms = moves(rec)
+    cuts: list[tuple[int, str]] = []
+    for m in ms:
+        if m.kind in ("tap", "long_press") and m.label:
+            cuts.append((m.down_ms + m.dur_ms, m.label))
+    for b in rec.lines:
+        cuts.append((int(b["ms"]), str(b["text"])))
+    cuts.sort(key=lambda c: c[0])
+    out: list[Leg] = []
+    start = 0
+    names: list[str] = []
+    for t, name in cuts:
+        names.append(name)
+        if t - start < min_ms:
+            continue
+        out.append(Leg(" + ".join(names), start, t))
+        start, names = t, []
+    end = max(rec.end_ms, start)
+    if names or end > start:
+        out.append(Leg(" + ".join(names) or "end", start, end))
+    for leg in out:
+        for m in ms:
+            if leg.start_ms <= m.down_ms < leg.end_ms:
+                leg.moves += m.tokens or (["tap"] if m.kind == "tap" else [m.kind])
+    return out
+
+
+def run_parts(data: dict) -> dict[str, tuple[int, int]]:
+    """The timed parts of a macro run as {path: (ms, n)}: a run report's ``times`` or the bare mapping."""
+    raw = data.get("times") or data.get("parts") or data
+    out: dict[str, tuple[int, int]] = {}
+    for k, v in raw.items():
+        if isinstance(v, (list, tuple)) and v and isinstance(v[0], (int, float)):
+            out[str(k)] = (int(v[0]), int(v[1]) if len(v) > 1 else 1)
+    return out
+
+
+def _part_ms(parts: dict[str, tuple[int, int]], name: str) -> int | None:
+    """The time of the parts called ``name`` (their last path name), not counting a part inside another that matched."""
+    sep = " \u203a "
+    hits = [p for p in parts if p.split(sep)[-1].strip().lower() == name.strip().lower()]
+    if not hits:
+        return None
+    top = [p for p in hits if not any(q != p and p.startswith(q + sep) for q in hits)]
+    return sum(parts[p][0] for p in top)
+
+
+def compare(rec: Recording, parts: dict[str, tuple[int, int]], names: dict[str, str], min_ms: int = LEG_MIN_MS) -> list[dict]:
+    """Manual time against a macro run, per part.
+
+    ``names`` maps a regular expression (case ignored, matched against a leg's name) to the name of a
+    timed part of the run (its last path name). Legs that map to the same part add up. Returns one
+    row per part (``part``, ``manual_ms``, ``macro_ms``, ``ratio``, ``legs``), the biggest loss first,
+    then the legs no name matched (``part`` None) so nothing silently drops out.
+    """
+    rx = [(re.compile(k, re.IGNORECASE), v) for k, v in names.items()]
+    rows: dict[str, dict] = {}
+    unmapped: list[dict] = []
+    for leg in legs(rec, min_ms):
+        part = next((v for r, v in rx if r.search(leg.name)), None)
+        if part is None:
+            unmapped.append({"part": None, "legs": [leg.name], "manual_ms": leg.ms, "macro_ms": None, "ratio": None})
+            continue
+        row = rows.setdefault(part, {"part": part, "legs": [], "manual_ms": 0, "macro_ms": _part_ms(parts, part), "ratio": None})
+        row["legs"].append(leg.name)
+        row["manual_ms"] += leg.ms
+    for row in rows.values():
+        if row["macro_ms"] is not None and row["manual_ms"] > 0:
+            row["ratio"] = round(row["macro_ms"] / row["manual_ms"], 2)
+    ordered = sorted(rows.values(), key=lambda r: -((r["macro_ms"] or 0) - r["manual_ms"]))
+    return ordered + unmapped
+
+
+def legs_text(items: list[Leg]) -> str:
+    lines = [f"{len(items)} legs, {sum(l.ms for l in items) / 1000:.0f}s"]
+    for i, leg in enumerate(items, 1):
+        lines.append(f"  {i:2d}. {leg.ms / 1000:5.1f}s  {leg.name}  [{' '.join(leg.moves)}]")
+    return "\n".join(lines)
+
+
+def compare_text(rows: list[dict]) -> str:
+    def secs(v):
+        return "   -  " if v is None else f"{v / 1000:5.1f}s"
+    lines = ["  manual   macro  x     part (legs)"]
+    for r in rows:
+        ratio = "  - " if r["ratio"] is None else f"{r['ratio']:3.1f}"
+        lines.append(f"  {secs(r['manual_ms'])} {secs(r['macro_ms'])} {ratio}  {r['part'] or '(no part named)'}  ({'; '.join(r['legs'])})")
+    return "\n".join(lines)
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Split a recording (read_recording JSON) into taps, holds, flicks and turns.")
-    ap.add_argument("command", choices=["summary", "steps"])
+    ap.add_argument("command", choices=["summary", "steps", "legs", "compare"])
     ap.add_argument("recording", help="the recording.json saved from read_recording")
+    ap.add_argument("run", nargs="?", help="compare: a macro run's timed parts as JSON (a run report's \"times\")")
+    ap.add_argument("--map", help="compare: JSON file {\"leg name regex\": \"timed part name\"}; the game side keeps it")
+    ap.add_argument("--json", action="store_true", help="legs, compare: print JSON")
+    ap.add_argument("--min-leg", type=float, default=LEG_MIN_MS / 1000, help="legs, compare: shorter legs fold into the next, seconds")
     ap.add_argument("--timeline", action="store_true", help="steps: include banner lines and map views, in time order")
     args = ap.parse_args(argv)
     rec = load(args.recording)
-    if args.command == "summary":
+    min_ms = int(args.min_leg * 1000)
+    if args.command == "legs":
+        items = legs(rec, min_ms)
+        print(json.dumps([l.as_dict() for l in items], indent=1) if args.json else legs_text(items))
+    elif args.command == "compare":
+        if not args.run:
+            ap.error("compare needs the run's timed parts (a JSON file)")
+        names = json.loads(Path(args.map).read_text(encoding="utf-8")) if args.map else {}
+        rows = compare(rec, run_parts(json.loads(Path(args.run).read_text(encoding="utf-8"))), names, min_ms)
+        print(json.dumps(rows, indent=1) if args.json else compare_text(rows))
+    elif args.command == "summary":
         print(summary(rec))
     else:
         out = timeline(rec) if args.timeline else [m.as_dict() for m in moves(rec)]

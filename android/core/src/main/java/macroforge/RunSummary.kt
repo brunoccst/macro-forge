@@ -65,6 +65,7 @@ object RunSummary {
         r.shot?.let { lines += shotLine(it) }
         lines += body(listOf(r))
         timeLine(r)?.let { lines += it }
+        overParLine(r)?.let { lines += it }
         return Outcome(title, o == RunStats.Outcome.DONE || o == RunStats.Outcome.STOPPED, lines, r.macro)
     }
 
@@ -94,6 +95,7 @@ object RunSummary {
             s.shot?.let { lines += shotLine(it) }
         }
         lines += body(steps)
+        for (s in steps) overParLine(s)?.let { lines += "${pretty(s.macro)} — $it" }
         return Outcome(title, bad.none { it.outcome != RunStats.Outcome.STOPPED } && missing.isEmpty() && skipping == null, lines, routine)
     }
 
@@ -102,6 +104,13 @@ object RunSummary {
         val h = Timings.hotspots(r.times, top, minMs = maxOf(1000, r.ms / 50))
         if (h.isEmpty()) return null
         return "Time went to: " + h.joinToString("; ") { Timings.line(it.first, it.second, r.ms) }
+    }
+
+    /** The timed parts that ran over their par ([Timings.over]), one line, or null when none did. */
+    fun overParLine(r: RunStats.Record, top: Int = 5): String? {
+        val o = Timings.over(r.times).take(top)
+        if (o.isEmpty()) return null
+        return "Over par: " + o.joinToString("; ") { Timings.overLine(it) }
     }
 
     private fun mark(o: RunStats.Outcome) = when (o) {

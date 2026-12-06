@@ -25,7 +25,7 @@ frames, recordings or screenshots (AGENTS.md 5.2).
    (the time of a move's `down_ms`, or a banner's `ms`) or `map_view` (0, 1, ...). Look at the
    map views and at the frames before the banners: they tell where each item is.
 5. **Split.** `python tools/macroforge_recording.py summary /tmp/<name>/recording.json`, then
-   `steps ... --timeline` for the moves, banners and map views in time order. Holds are "walks"
+   `legs` for the run cut into timed stretches, `compare` to set it beside a macro run's timed parts, `steps ... --timeline` for the moves, banners and map views in time order. Holds are "walks"
    with a direction and a time; taps carry the text under them.
 6. **Convert.** The game app owns the conversion into its own data (its `map-dungeon` skill, in
    the repository of the game). Positions from holds are approximate: check them against the

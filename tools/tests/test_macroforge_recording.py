@@ -99,3 +99,39 @@ def test_an_error_recording_is_refused():
         assert "no touches" in str(e)
     else:
         raise AssertionError("expected ValueError")
+
+
+def _leg_recording():
+    gs = [
+        _tap(0, 0.9, 0.9, "Enter", gap=1000, down=2500),
+        _hold(1, 0.5, 0.65, 0.4, 0.65, 1800, gap=800, ),
+        _tap(2, 0.5, 0.5, "Shop", gap=500, down=6000),
+        _tap(3, 0.5, 0.6, "Exchange", gap=300, down=6500),   # 0.5 s after Shop: folds
+        _hold(4, 0.5, 0.65, 0.6, 0.65, 3000, gap=1000, ),
+    ]
+    gs[1]["down_ms"] = 3000
+    gs[4]["down_ms"] = 8000
+    return rec.parse({"version": 2, "name": "d", "screen": [2400, 1080], "end_ms": 14000, "gestures": gs,
+                      "lines": [{"ms": 11000, "text": "Obtained a key", "x": 0.5, "y": 0.3}]})
+
+
+def test_legs_cut_at_labels_and_banners():
+    ls = rec.legs(_leg_recording())
+    assert [l.name for l in ls] == ["Enter", "Shop", "Exchange + Obtained a key", "end"]
+    assert sum(l.ms for l in ls) == 14000
+    assert "L 1800" in ls[1].moves
+    assert ls[2].start_ms == 6070 and ls[2].ms == 4930   # the quick Exchange tap folds into the leg after it
+
+
+def test_compare_maps_legs_to_parts():
+    r = _leg_recording()
+    parts = {"run": (30000, 1), "run › shop": (9000, 1), "run › shop › pay": (4000, 1)}
+    rows = rec.compare(r, parts, {"shop|exchange": "shop"})
+    shop = next(x for x in rows if x["part"] == "shop")
+    assert shop["macro_ms"] == 9000 and shop["ratio"] == round(9000 / shop["manual_ms"], 2)   # the inner part isn't counted twice
+    assert any(x["part"] is None for x in rows)                                                # unmapped legs stay visible
+    assert "shop" in rec.compare_text(rows)
+
+
+def test_run_parts_reads_a_report():
+    assert rec.run_parts({"times": {"a": [1000, 2], "b › c": [500, 1]}}) == {"a": (1000, 2), "b › c": (500, 1)}

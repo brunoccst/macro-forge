@@ -71,4 +71,25 @@ class TimingsTest {
         val line = RunSummary.timeLine(back)!!
         assertTrue(line, line.startsWith("Time went to: on field › map 1 42s (70%, 2×)"))
     }
+
+    @Test fun partsOverTheirPar() {
+        val t = Timings()
+        t.timed("map 1", parMs = 60_000) { t.add("walk", 10) }
+        assertEquals(60_000L, t.snapshot().getValue("map 1").par)
+        val times = mapOf(
+            "run › map 1" to Timings.Entry(250_000, 2, 60_000),   // 125 s a run: over
+            "run › map 2" to Timings.Entry(80_000, 1, 60_000),    // 80 s: within 1.5 x
+            "run › boss" to Timings.Entry(90_000, 1),             // no par
+        )
+        val o = Timings.over(times)
+        assertEquals(listOf("run › map 1"), o.map { it.first })
+        assertEquals("map 1: 2m 05s, par 1m 00s (+1m 05s)", Timings.overLine(o[0]))
+    }
+
+    @Test fun parIsSavedWithTheRun() {
+        val r = RunStats.Record("sea", 0L, 300_000L, "done", times = mapOf("on field › map 1" to Timings.Entry(250_000, 1, 100_000)))
+        val back = RunStats.fromJson(RunStats.toJson(r))!!
+        assertEquals(100_000L, back.times.getValue("on field › map 1").par)
+        assertTrue(RunSummary.overParLine(back)!!.startsWith("Over par: map 1: "))
+    }
 }
