@@ -256,25 +256,34 @@ object Recorder {
 
         /** The app's own ADB: `getevent -pl` once, then `getevent -lt` line by line into touches.log. */
         private fun readTouches() {
-            val err = AppAdb.connect(context)
-            if (err != null) { failed = err; ready.countDown(); if (running) abort(this, err); return }
-            try {
-                File(dir, "device.txt").writeText(AppAdb.shell(context, "getevent -pl"))
-                val s = AppAdb.stream(context, "getevent -lt")
-                stream = s
-                MacroLog.i("recording: reading the touchscreen")
-                ready.countDown()
-                File(dir, "touches.log").bufferedWriter().use { out ->
-                    s.openInputStream().bufferedReader().forEachLine { line ->
-                        out.write(line.trimEnd('\r')); out.newLine(); out.flush()
+            // a connection left over from an earlier recording can be dead ("Stream closed"): one fresh try
+            for (attempt in 0..1) {
+                val err = AppAdb.connect(context)
+                if (err != null) { failed = err; ready.countDown(); if (running) abort(this, err); return }
+                try {
+                    File(dir, "device.txt").writeText(AppAdb.shell(context, "getevent -pl"))
+                    val s = AppAdb.stream(context, "getevent -lt")
+                    stream = s
+                    MacroLog.i("recording: reading the touchscreen")
+                    ready.countDown()
+                    File(dir, "touches.log").bufferedWriter().use { out ->
+                        s.openInputStream().bufferedReader().forEachLine { line ->
+                            out.write(line.trimEnd('\r')); out.newLine(); out.flush()
+                        }
                     }
-                }
-            } catch (e: Exception) {
-                if (running) {
+                    return
+                } catch (e: Exception) {
+                    if (!running) return
+                    if (attempt == 0 && ready.count > 0L) {
+                        MacroLog.i("recording: the ADB connection was dead (${e.javaClass.simpleName}); connecting again")
+                        AppAdb.reset()
+                        continue
+                    }
                     failed = "the touch reader stopped (${e.javaClass.simpleName}: ${e.message})"
                     MacroLog.e("recording: touch reader", e)
                     ready.countDown()
                     abort(this, failed ?: "the touch reader stopped")
+                    return
                 }
             }
         }

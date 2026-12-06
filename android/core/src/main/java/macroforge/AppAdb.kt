@@ -98,6 +98,12 @@ object AppAdb {
         else -> "Paired. Recording reads your touches with the app's own ADB."
     }
 
+    /** Drop the connection (the pairing stays): the next [connect] makes a fresh one. Blocking. */
+    fun reset() {
+        val m = synchronized(this) { manager.also { manager = null } } ?: return
+        runCatching { m.disconnect() }
+    }
+
     fun forget(context: Context) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("paired", false).apply()
         val m = synchronized(this) { manager.also { manager = null } } ?: return
