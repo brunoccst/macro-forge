@@ -382,6 +382,7 @@ class PhoneTools(
             f.name.endsWith(".yaml") && runCatching { FlowScenario.parse(f.readText(), f.name).name }.getOrNull() == name
         } ?: return ToolResult("no custom macro named '$name' (library macros are changed in the repo)", isError = true)
         f.delete()
+        MacroStore.delete(name)
         MacroLog.i("Claude deleted custom macro '$name'")
         return ToolResult("deleted custom macro '$name'")
     }

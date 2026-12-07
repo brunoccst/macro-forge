@@ -57,6 +57,10 @@ class Context(
     /** Time [block] as the part [label]; [parMs] = how long one run of it should take (shown when it runs well over). */
     fun <T> timed(label: String, parMs: Long = 0, block: () -> T): T = timings.timed(label, parMs, block)
 
+    /** What this macro keeps between runs ([MacroStore]). */
+    var store: MacroStore = MacroStore.of("")
+        internal set
+
     val stats = LinkedHashMap<String, Int>()
     /** What the macro got (rewards, items), for the outcome message and the Statistics page. */
     val items = LinkedHashMap<String, Int>()
@@ -303,7 +307,7 @@ class Context(
     /** A context for a macro run inside this one: same screen, input, stop and pause. */
     fun child(vision: Vision, params: Map<String, String>) =
         Context(capture, files, vision, params, stopRequested, depth + 1, timings).also {
-            it.debugDir = debugDir; it.findMacro = findMacro; it.userTemplates = userTemplates; it.optionsOf = optionsOf
+            it.store = store; it.debugDir = debugDir; it.findMacro = findMacro; it.userTemplates = userTemplates; it.optionsOf = optionsOf
         }
 
     /** Where macros may leave debug images (the app's own storage). */
@@ -525,6 +529,7 @@ object Runner {
         if (!running.compareAndSet(false, true)) return "a macro is already running"
         val startedAt = System.currentTimeMillis()
         RunStats.init(app)
+        MacroStore.init(app)
         val reportsMark = RunStats.reportsMark(app.filesDir)
         stopRequested.set(false)
         paused.set(false)
@@ -538,6 +543,7 @@ object Runner {
         Globals.init(app)
         val params = resolve(scenario, given)
         val ctx = Context(capture, files, Vision(library(scenario, files, userTemplates)), params, stopRequested)
+        ctx.store = MacroStore.of(scenario.name)
         ctx.debugDir = java.io.File(app.filesDir, "debug").apply { mkdirs() }
         ctx.userTemplates = userTemplates
         ctx.findMacro = { n -> runCatching { Scenarios.get(app, n) }.getOrNull() }
@@ -623,6 +629,7 @@ object Runner {
         // its own options, then the caller's own settings for it (battle.skill_1 -> skill_1), then the step's params
         val params = resolve(sub, parent.optionsOf(sub.name) + InnerParams.scoped(parent.params, sub.name) + given)
         val ctx = parent.child(Vision(lib), params)
+        ctx.store = MacroStore.of(sub.name)
         MacroLog.i("running ${sub.name} inside it with $params")
         val reason = try {
             parent.timed(sub.name) { loop(sub, ctx, until) }
