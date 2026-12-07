@@ -402,6 +402,7 @@ class MacrosPage(private val a: MainActivity) {
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Delete") { _, _ ->
                 if (!f.delete()) { a.toast("Could not delete ${f.name}."); return@setPositiveButton }
+                MacroStore.delete(s.name)
                 MacroChoice.setUsed(a, s.name, false)
                 MacroLog.i("deleted custom macro '${s.name}'")
                 a.toast("Deleted ${s.name}.")

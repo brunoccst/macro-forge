@@ -50,6 +50,10 @@ a comment, means a new install.
   matching so it ships with the pack.
 - **Generic logic never names game code.** `FlowRun`, `GamePlugin`, `Game` and `AdEscape` work for
   any game; a game app should test that they never use its own classes.
+- **Values that outlive a run:** logic code reads and writes `ctx.store` (`get`, `put`, `remove`,
+  `keys`, `clear`), a text key-value store per macro (`MacroStore`, one JSON file under
+  `files/macro-store/`, phone only). Deleting a custom macro deletes its values. The store is shell
+  code, so a build that first uses it needs one install.
 - **Stored state:** the loaded pack lives in the app's files (`files/logic/current`). If it fails
   to load, the app logs why and runs the built-in logic.
 - **A pack that breaks later is turned off.** The shell reaches the pack through a guard: a
