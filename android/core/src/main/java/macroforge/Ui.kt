@@ -183,6 +183,9 @@ object Ui {
 
 /** How macros are grouped in the app and the overlay (a macro's `group:`). */
 object Groups {
+    /** The group of the user's own macros (and recorded runs): its tab shows even when it is empty. */
+    const val CUSTOM = "custom"
+
     /** [iconRes]: an original vector icon (res/drawable), drawn for this app: no game art. */
     data class Group(val id: String, val title: String, val iconRes: Int)
 
@@ -216,11 +219,27 @@ object Groups {
         else -> of(m.group).iconRes
     }
 
-    fun of(id: String) = ALL.firstOrNull { it.id == id } ?: OTHER
+    /** The group of the user's own macros: the profile's `custom` one, else a made-up "My macros". */
+    val custom: Group by lazy { ALL.firstOrNull { it.id == CUSTOM } ?: Group(CUSTOM, "My macros", iconRes("wrench")) }
+
+    fun of(id: String) = ALL.firstOrNull { it.id == id } ?: if (id == CUSTOM) custom else OTHER
 
     /** Macros by group, in the groups' order. */
     fun sort(macros: List<Scenario>): List<Pair<Group, List<Scenario>>> =
         ALL.map { g -> g to macros.filter { of(it.group).id == g.id } }.filter { it.second.isNotEmpty() }
+
+    /**
+     * The tabs of the Macros page and the picker, after "In use": the user's own macros first (always, even
+     * with none: the tab says how to add one), then the groups that have macros, in their order.
+     */
+    fun tabs(macros: List<Scenario>): List<Group> =
+        listOf(custom) + sort(macros).map { it.first }.filter { it.id != CUSTOM }
+
+    /** The macros of the tab [id] in the order they are listed: for the user's own, macros first, recorded runs below. */
+    fun inTab(macros: List<Scenario>, id: String): List<Scenario> =
+        macros.filter { of(it.group).id == id }.let { l ->
+            if (id == CUSTOM) l.filter { (it as? FlowScenario)?.recorded == null } + l.filter { (it as? FlowScenario)?.recorded != null } else l
+        }
 }
 
 /**

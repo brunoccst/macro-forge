@@ -53,7 +53,7 @@ groups:
   - {id: farm, title: Farming, icon: swords}
   - {id: basic, title: Basic, icon: blocks}
   - {id: other, title: Other, icon: puzzle}
-  - {id: custom, title: Custom, icon: wrench}
+  - {id: custom, title: My macros, icon: wrench}
 
 # what Claude is told about the game through the phone connector (ClaudePrompt.kt)
 claude:

@@ -140,7 +140,7 @@ object MacroSteps {
     /** The first step of the logic the macro uses (its handlers, setup, unknown): its name and argument. */
     private fun firstBuiltin(spec: Map<String, Any?>, known: Set<String>): Pair<String, Any?>? {
         val plain = setOf("if", "tap", "tap_exact", "drag", "walk", "back", "home", "leave_ad", "force_close", "wait", "launch",
-            "log", "status", "set", "count", "got", "stop", "repeat", "reset_view", "run")
+            "log", "status", "set", "count", "got", "stop", "repeat", "reset_view", "run", "replay")
         fun walk(v: Any?): Pair<String, Any?>? {
             for (a in FlowScenario.list(v)) {
                 val m = FlowScenario.mapOrNull(a) ?: continue

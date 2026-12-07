@@ -63,7 +63,16 @@ data class GameProfile(
     val blockers: Blockers = Blockers(),
     /** What a recording of a manual run keeps besides the touches (`recording:`), see [Recording]. */
     val recording: Recording = Recording(),
+    /** What replaying a recorded run needs from the game (`replay:`), see [Replay]. */
+    val replay: Replay = Replay(),
 ) {
+    /**
+     * How a recorded run is replayed (the `replay` step, docs/recording.md): [battleMacro] is the macro that
+     * fights a battle the recording doesn't have, and [battleScreen] the screen (a name from the macros' `screens`)
+     * that shows a battle is on. Without them a replay stops when a battle starts that isn't in the recording.
+     */
+    data class Replay(val battleMacro: String = "", val battleScreen: String = "")
+
     /**
      * What a recording (Recorder.kt) keeps besides the touches: a frame of the screen every [frameMs],
      * the screen's text lines that match one of [text] (regular expressions, case ignored: e.g. the
@@ -185,6 +194,7 @@ data class GameProfile(
                         mapViewTemplates = if (r.containsKey("map_view_templates")) list(r["map_view_templates"]) else d.mapViewTemplates,
                     )
                 },
+                replay = map(y["replay"]).let { r -> Replay(str(r["battle_macro"]), str(r["battle_screen"])) },
                 blockers = map(y["blockers"]).let { b ->
                     Blockers(
                         bubble = list(b["bubble"]),

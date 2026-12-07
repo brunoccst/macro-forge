@@ -104,6 +104,8 @@ class FlowRun(private val scenario: FlowScenario, private val plugin: GamePlugin
                 repeat(num(ctx, m["times"]).toInt()) { runActions(ctx, list(m["do"])) }
             }
             "reset_view" in a -> { lastView?.release(); lastView = null }
+            // play a recorded run again (see Replay): the recording's name is a name, not an expression
+            "replay" in a -> vars["replayed"] = Replay.run(ctx, a["replay"].toString().trim()).toDouble()
             "run" in a -> {
                 val target = runTarget(a["run"])
                 val m = mapOrNull(a["run"])
@@ -305,6 +307,6 @@ class FlowRun(private val scenario: FlowScenario, private val plugin: GamePlugin
         private val BOOKKEEPING = setOf("if", "set", "log", "status", "count", "got", "stop", "reset_view")
 
         val STEPS = setOf("if", "tap", "tap_exact", "drag", "walk", "back", "home", "leave_ad", "force_close", "wait", "launch", "log",
-            "status", "set", "count", "got", "stop", "repeat", "reset_view", "run")
+            "status", "set", "count", "got", "stop", "repeat", "reset_view", "run", "replay")
     }
 }

@@ -18,7 +18,14 @@ A sidebar (≡ at the top left) switches between four pages, all in `MainActivit
 
 - **Home** (`HomePage.kt`): what the app is (game.yaml `about`), what's still missing (taps,
   capture), the selected macro, how to use the app, and links (GitHub, relay guide, releases).
-- **Macros** (`MacrosPage.kt`): a search box, tabs "In use" plus one per game.yaml group. Each
+- **Macros** (`MacrosPage.kt`): a search box, tabs "In use", then "My macros" (the game.yaml `custom` group:
+  it always shows, even when empty, and says how to add one: ask Claude, who saves it on the phone),
+  then one per game.yaml group that has macros. The floating buttons' picker has the same tabs.
+  **My macros** lists the user's custom macros, and below them their recordings as "Recorded run" with
+  their length (`RecordedRuns.kt`; each is the macro `replay-<recording>`, which runs the `replay` step
+  with the options Repeat, Wait for labels and Fight battles). Everything in it can be selected and
+  run with ▶, and deleted: a macro with **Delete this macro**, a recording with **Delete this recording**
+  or renamed with **Rename this recording** on its page (both ask first). Each
   macro has a switch to choose whether you use it. Tap a macro for "How it works" (with the
   macros it runs opened up, `MacroSteps.kt`), its options and **Select this macro**: the
   floating buttons start, pause and stop it. Options are kept per macro (`MacroParams`) and save
@@ -124,7 +131,7 @@ phones with a push, without an app release. The format is in
 [writing-macros.md](writing-macros.md).
 
 Users don't add macros themselves. Claude can save **custom** macros through the connector
-(`save_macro`, listed under Custom) as drafts; one that fits a group is then published to the
+(`save_macro`, listed under My macros) as drafts; one that fits a group is then published to the
 library and removed from the phone (`delete_macro`). `update_macros` installs the newest pack
 now.
 

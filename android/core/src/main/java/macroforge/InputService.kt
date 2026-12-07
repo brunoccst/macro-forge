@@ -231,12 +231,21 @@ class InputService : AccessibilityService() {
      * so the caller can watch the screen and lift the finger early with [Hold.stop].
      */
     fun startHold(x1: Float, y1: Float, x2: Float, y2: Float, totalMs: Long, partMs: Long = 150): Hold {
+        val total = totalMs.coerceAtLeast(1)
+        return startPath(total, partMs, if (x2 >= x1) 1f else -1f) { t ->
+            val f = (t.toFloat() / total).coerceIn(0f, 1f)
+            (x1 + (x2 - x1) * f) to (y1 + (y2 - y1) * f)
+        }
+    }
+
+    /**
+     * Like [startHold], but the finger follows any path: [at] gives its position (px) [totalMs] after the
+     * press, and the parts of [partMs] are straight lines between those positions (a recorded move, see
+     * the `replay` step). [nudgeX] is the pixel step a finger lifted early makes.
+     */
+    fun startPath(totalMs: Long, partMs: Long, nudgeX: Float, at: (Long) -> Pair<Float, Float>): Hold {
         val h = Hold(totalMs.coerceAtLeast(1))
         val total = h.totalMs
-        fun at(t: Long): Pair<Float, Float> {
-            val f = (t.toFloat() / total).coerceIn(0f, 1f)
-            return (x1 + (x2 - x1) * f) to (y1 + (y2 - y1) * f)
-        }
         var sent = 0L
         var prev: GestureDescription.StrokeDescription? = null
         fun finish(cancelled: Boolean) {
@@ -251,7 +260,7 @@ class InputService : AccessibilityService() {
             val last = stopping || sent + dur >= total
             val (ax, ay) = at(sent)
             // lifting early: a last 1-pixel part where the finger is (a path needs a length to continue)
-            val (bx, by) = if (stopping) (ax + (if (x2 >= x1) 1f else -1f)) to ay else at(sent + dur)
+            val (bx, by) = if (stopping) (ax + nudgeX) to ay else at(sent + dur)
             val path = Path().apply { moveTo(ax, ay); if (ax != bx || ay != by) lineTo(bx, by) }
             val stroke = try {
                 prev?.continueStroke(path, 0, dur, !last) ?: GestureDescription.StrokeDescription(path, 0, dur, !last)

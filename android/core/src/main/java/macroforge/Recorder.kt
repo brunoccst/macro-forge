@@ -148,6 +148,22 @@ object Recorder {
         return d.isDirectory && d.deleteRecursively()
     }
 
+    /** Give the saved recording [from] the name [to]; null when done, else why not (a recording with that name is kept). */
+    fun rename(context: Context, from: String, to: String): String? {
+        if (!validName(to)) return "use lowercase letters, digits, - and _ (e.g. dungeon-map-1)"
+        val src = File(root(context), from).takeIf { validName(from) && it.isDirectory } ?: return "there is no recording '$from'"
+        if (from == to) return null
+        val dest = File(root(context), to)
+        if (dest.exists()) return "a recording named '$to' exists already"
+        if (!src.renameTo(dest)) return "could not rename the recording"
+        runCatching {
+            val json = File(dest, "recording.json")
+            json.writeText(JSONObject(json.readText()).put("name", to).toString(1))
+        }
+        MacroLog.i("recording '$from' renamed to '$to'")
+        return null
+    }
+
     /** One line per saved recording, for list_recordings. */
     fun describe(context: Context): String {
         val names = list(context)
