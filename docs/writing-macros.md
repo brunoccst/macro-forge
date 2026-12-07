@@ -90,6 +90,7 @@ Actions (one key each):
 | `set: {var: expr}`, `count: stat`, `stop: "reason"` | variables, counters, end the run (`stop: "failed: why"` ends it as failed, like getting stuck: see Routines) |
 | `got: "reward text {expr}"` or `got: {item: "Name", n: expr}` | what the macro got (the items a reward text names, "Gold Coin x5"): shown in the outcome message at the end and kept on the Statistics page |
 | `if: expr` + `then:` / `else:`, `repeat: {times: expr, do: [...]}` | control flow |
+| `replay: recording` | play a recorded run again (taps, holds and swipes with their timing); options `repeat`, `wait_for_labels`, `fight_battles`; see [recording.md](recording.md#replaying-a-recording). Recordings get this macro by themselves |
 | `run: macro` / `run: {macro, params, until}` | run another macro (basic macros are made for this), sets `result` |
 | any step of the game plugin | the game's own steps, written in Kotlin (game.yaml `plugin:`, see [game-profile.md](game-profile.md)) |
 

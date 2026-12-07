@@ -298,10 +298,10 @@ class ControlsOverlay(private val service: InputService) {
     /** Tabs ("In use", then the groups, as on the Macros page) and the tab's macros. */
     private fun drawPicker() {
         val all = runCatching { Scenarios.all(service) }.getOrDefault(emptyList())
-        val groups = Groups.sort(all)
-        if (tab != IN_USE && groups.none { it.first.id == tab }) tab = IN_USE
+        val groups = Groups.tabs(all)
+        if (tab != IN_USE && groups.none { it.id == tab }) tab = IN_USE
         pickerTabs.removeAllViews()
-        for ((id, title) in listOf(IN_USE to "In use") + groups.map { it.first.id to it.first.title }) {
+        for ((id, title) in listOf(IN_USE to "In use") + groups.map { it.id to it.title }) {
             val sel = id == tab
             pickerTabs.addView(TextView(service).apply {
                 text = title
@@ -320,9 +320,23 @@ class ControlsOverlay(private val service: InputService) {
             })
         }
         pickerList.removeAllViews()
-        val sections = if (tab == IN_USE) Groups.sort(MacroChoice.used(service, all)) else groups.filter { it.first.id == tab }
+        val sections = when {
+            tab == IN_USE -> Groups.sort(MacroChoice.used(service, all))
+            tab == Groups.CUSTOM -> listOf(Groups.custom to Groups.inTab(all, Groups.CUSTOM)).filter { it.second.isNotEmpty() }
+            else -> Groups.sort(all).filter { it.first.id == tab }
+        }
+        if (tab == Groups.CUSTOM) pickerList.addView(TextView(service).apply {
+            text = "Your own macros and recorded runs, kept on this phone."
+            setTextColor(Ui.MUTED)
+            textSize = 11f
+            setPadding(dp(8), dp(6), dp(8), dp(2))
+        })
         if (sections.isEmpty()) pickerList.addView(TextView(service).apply {
-            text = if (all.isEmpty()) "No macros yet: open the app once with internet to download them." else "No macros here."
+            text = when {
+                tab == Groups.CUSTOM -> "Nothing here yet. Ask Claude to build a macro and save it on this phone, or record a run with the camera button."
+                all.isEmpty() -> "No macros yet: open the app once with internet to download them."
+                else -> "No macros here."
+            }
             setTextColor(Ui.MUTED)
             textSize = 12f
             setPadding(dp(8), dp(8), dp(8), dp(8))
@@ -341,7 +355,7 @@ class ControlsOverlay(private val service: InputService) {
             for (sc in list) {
                 pickerList.addView(TextView(service).apply {
                     val cur = sc.name == current
-                    text = (if (cur) "● " else "○ ") + sc.name
+                    text = (if (cur) "● " else "○ ") + sc.name + if ((sc as? FlowScenario)?.recorded != null) "  ·  " + sc.description.substringBefore(",") else ""
                     setTextColor(if (cur) Ui.ACCENT else Ui.TEXT)
                     textSize = 12.5f
                     isSingleLine = true

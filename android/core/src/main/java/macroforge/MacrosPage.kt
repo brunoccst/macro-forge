@@ -49,6 +49,10 @@ class MacrosPage(private val a: MainActivity) {
     private val paramsBox = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
     private val selectButton: TextView
     private val customCard: LinearLayout
+    private val customNote = Ui.text(a, "", 13f, Ui.MUTED)
+    private val exportButton = Ui.button(a, "Export the file") { exportCustom() }
+    private val renameButton = Ui.button(a, "Rename this recording") { renameRecording() }
+    private val deleteButton = Ui.button(a, "Delete this macro") { deleteCustom() }
     private val selectHint = Ui.text(a, "", 12.5f, Ui.MUTED).apply { setPadding(dp(6), dp(6), dp(6), 0) }
     private val diagramBox = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
     private val diagramCard: LinearLayout
@@ -132,9 +136,10 @@ class MacrosPage(private val a: MainActivity) {
         diagramCard = Ui.card(a).apply { addView(diagramBox); visibility = View.GONE }
         customCard = Ui.card(a).apply {
             visibility = View.GONE
-            addView(Ui.text(a, "Your own macro, kept only on this phone.", 13f, Ui.MUTED))
-            addView(Ui.button(a, "Export the file") { exportCustom() })
-            addView(Ui.button(a, "Delete this macro") { deleteCustom() })
+            addView(customNote)
+            addView(exportButton)
+            addView(renameButton)
+            addView(deleteButton)
         }
         detailScreen = LinearLayout(a).apply {
             orientation = LinearLayout.VERTICAL
@@ -198,7 +203,7 @@ class MacrosPage(private val a: MainActivity) {
     /** Load the macros again (after a library update) and redraw the tabs and list. */
     fun reload() {
         macros = Scenarios.all(a)
-        if (tab != IN_USE && Groups.sort(macros).none { it.first.id == tab }) tab = IN_USE
+        if (tab != IN_USE && Groups.tabs(macros).none { it.id == tab }) tab = IN_USE
         drawTabs()
         drawList()
         refreshLibrary()
@@ -259,7 +264,7 @@ class MacrosPage(private val a: MainActivity) {
 
     private fun drawTabs() {
         tabsRow.removeAllViews()
-        val tabs = listOf(IN_USE to "In use") + Groups.sort(macros).map { it.first.id to it.first.title }
+        val tabs = listOf(IN_USE to "In use") + Groups.tabs(macros).map { it.id to it.title }
         for ((id, title) in tabs) {
             val sel = id == tab
             tabsRow.addView(Ui.text(a, title, 14f, if (sel) Ui.ON_ACCENT else Ui.TEXT, bold = true).apply {
@@ -280,7 +285,7 @@ class MacrosPage(private val a: MainActivity) {
     private fun drawList() {
         listBox.removeAllViews()
         val notUsed = MacroChoice.notUsed(a)
-        if (macros.isEmpty()) {
+        if (macros.isEmpty() && (tab != Groups.CUSTOM || query.isNotEmpty())) {
             listBox.addView(Ui.card(a).apply {
                 (layoutParams as LinearLayout.LayoutParams).topMargin = dp(12)
                 addView(Ui.text(a, if (MacroLibrary.isInstalled(a)) "No macros." else "Downloading the macros…", 14f))
@@ -290,6 +295,7 @@ class MacrosPage(private val a: MainActivity) {
         val sections: List<Pair<Groups.Group, List<Scenario>>> = when {
             query.isNotEmpty() -> Groups.sort(macros.filter { matches(it, query) })
             tab == IN_USE -> Groups.sort(macros.filter { it.name !in notUsed })
+            tab == Groups.CUSTOM -> listOf(Groups.custom to Groups.inTab(macros, Groups.CUSTOM)).filter { it.second.isNotEmpty() }
             else -> Groups.sort(macros).filter { it.first.id == tab }
         }
         if (query.isNotEmpty() && sections.isEmpty()) listBox.addView(Ui.card(a).apply {
@@ -301,6 +307,14 @@ class MacrosPage(private val a: MainActivity) {
             if (sections.isEmpty()) listBox.addView(Ui.card(a).apply {
                 (layoutParams as LinearLayout.LayoutParams).topMargin = dp(12)
                 addView(Ui.text(a, "None yet: open a tab and switch on the macros you use.", 14f))
+            })
+        }
+        if (query.isEmpty() && tab == Groups.CUSTOM) {
+            listBox.addView(Ui.text(a, "Your own macros and recorded runs, kept on this phone. Select one and press ▶ to run it.", 13f, Ui.MUTED).apply { setPadding(dp(4), dp(8), 0, 0) })
+            if (sections.isEmpty()) listBox.addView(Ui.card(a).apply {
+                (layoutParams as LinearLayout.LayoutParams).topMargin = dp(12)
+                addView(Ui.text(a, "Nothing here yet. To add a macro, ask Claude: it builds the macro and saves it on this phone. " +
+                    "To add a recorded run, press the camera button on the floating buttons, play the run by hand and press stop.", 14f))
             })
         }
         for ((group, list) in sections) {
@@ -394,6 +408,7 @@ class MacrosPage(private val a: MainActivity) {
     /** Delete the open custom macro, after asking. Library macros can't be deleted here. */
     private fun deleteCustom() {
         val s = scenario ?: return
+        (s as? FlowScenario)?.recorded?.let { return deleteRecording(s, it) }
         val f = customFile() ?: return a.toast("This macro has no file on the phone.")
         if (Runner.isRunning) { a.toast("Stop the running macro first (■ on the floating buttons)."); return }
         android.app.AlertDialog.Builder(a)
@@ -408,6 +423,53 @@ class MacrosPage(private val a: MainActivity) {
                 a.toast("Deleted ${s.name}.")
                 Runner.changed()
                 reload()
+            }.show()
+    }
+
+    /** Delete the open recorded run (its recording and frames), after asking. */
+    private fun deleteRecording(s: Scenario, recording: String) {
+        if (Runner.isRunning) { a.toast("Stop the running macro first (■ on the floating buttons)."); return }
+        android.app.AlertDialog.Builder(a)
+            .setTitle("Delete the recording $recording?")
+            .setMessage("This removes the recorded run and its screen frames from the phone, for good.")
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Delete") { _, _ ->
+                if (!Recorder.delete(a, recording)) { a.toast("Could not delete the recording $recording."); return@setPositiveButton }
+                MacroStore.delete(s.name)
+                MacroChoice.setUsed(a, s.name, true)
+                MacroLog.i("deleted the recording '$recording'")
+                a.toast("Deleted the recording $recording.")
+                Runner.changed()
+                reload()
+            }.show()
+    }
+
+    /** Give the open recorded run another name (the recording's folder is renamed with it). */
+    private fun renameRecording() {
+        val s = scenario as? FlowScenario ?: return
+        val old = s.recorded ?: return
+        if (Runner.isRunning) { a.toast("Stop the running macro first (■ on the floating buttons)."); return }
+        val input = android.widget.EditText(a).apply {
+            setText(old)
+            setSingleLine()
+            setSelectAllOnFocus(true)
+        }
+        android.app.AlertDialog.Builder(a)
+            .setTitle("Rename the recording")
+            .setMessage("Lowercase letters, digits, - and _ (e.g. dungeon-map-1).")
+            .setView(input)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Rename") { _, _ ->
+                val to = Recorder.suggestName(input.text.toString())
+                val problem = Recorder.rename(a, old, to)
+                if (problem != null) { a.toast("Not renamed: $problem."); return@setPositiveButton }
+                MacroStore.delete(s.name)
+                MacroChoice.setUsed(a, RecordedRuns.macroName(to), MacroChoice.isUsed(a, s.name))
+                Runner.changed()
+                macros = Scenarios.all(a)
+                opened.clear()
+                reload()
+                open(RecordedRuns.macroName(to))
             }.show()
     }
 
@@ -525,10 +587,16 @@ class MacrosPage(private val a: MainActivity) {
         detailTitle.text = s.name
         detailIcon.setImageResource(Groups.icon(s))
         detailGroup.text = (s as? FlowScenario)?.takeIf { it.custom }?.let { c ->
-            if (c.declaredGroup in setOf("custom", "other")) "Custom" else "Custom (draft for ${Groups.of(c.declaredGroup).title}: to be published to the library)"
+            if (c.recorded != null) "Recorded run"
+            else if (c.declaredGroup in setOf("custom", "other")) "Custom" else "Custom (draft for ${Groups.of(c.declaredGroup).title}: to be published to the library)"
         } ?: Groups.of(s.group).title
         val custom = (s as? FlowScenario)?.custom == true
         customCard.visibility = if (custom) View.VISIBLE else View.GONE
+        val recorded = (s as? FlowScenario)?.recorded != null
+        customNote.text = if (recorded) "A run you played by hand and recorded, kept only on this phone." else "Your own macro, kept only on this phone."
+        exportButton.visibility = if (recorded) View.GONE else View.VISIBLE
+        renameButton.visibility = if (recorded) View.VISIBLE else View.GONE
+        deleteButton.text = if (recorded) "Delete this recording" else "Delete this macro"
         (customCard.parent as? ViewGroup)?.let { p -> p.getChildAt(p.indexOfChild(customCard) - 1)?.visibility = customCard.visibility }
         detailDescription.text = s.description
         detailDescription.visibility = if (s.description.isBlank()) View.GONE else View.VISIBLE

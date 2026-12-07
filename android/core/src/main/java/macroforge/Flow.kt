@@ -26,6 +26,7 @@ import org.snakeyaml.engine.v2.api.LoadSettings
  *   got: "reward text {expr}"   (items it names, "Gold Coin x5", go in the outcome message) | got: {item: "text", n: expr}
  *   if: expr  then: [actions]  else: [actions]          repeat: {times: expr, do: [actions]}
  *   reset_view: true            (forget the last view for view_moved())
+ *   replay: recording-name      (play a recorded run again: Replay.kt; made by the app for each recording)
  *   fight: skill_       (fight the battle on screen until the field is back, with skills from params
  *                        skill_1..skill_4 = auto|1-4; sets `outcome` to won/lost/none; stops on a wipe)
  *   run: watch-ad | {macro: watch-ad, params: {ad_wait_s: expr}, until: [shop]}
@@ -49,7 +50,9 @@ class FlowScenario(val spec: Map<String, Any?>, val source: String,
     override val description = spec["description"] as? String ?: ""
     /** The group the file asks for: for a custom macro, where it belongs once it's published to the library. */
     val declaredGroup = spec["group"] as? String ?: "other"
-    override val group = if (custom) "custom" else declaredGroup
+    override val group = if (custom) Groups.CUSTOM else declaredGroup
+    /** The recording this macro replays ([RecordedRuns]), or null: it is a macro file. */
+    val recorded: String? = spec["recorded"] as? String
     override val icon = spec["icon"] as? String ?: ""
     override val templateFolders: List<String> = list(spec["templates"]).map { it.toString() }
     /** The options this macro declares itself. */

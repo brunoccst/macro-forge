@@ -88,3 +88,23 @@ The procedure is `.claude/skills/record-run/SKILL.md`.
 ## Game profile
 
 `recording:` in `game.yaml` (see `game-profile.md`). Without it the defaults above apply.
+
+## Replaying a recording
+
+A saved recording also shows in the app's **My macros** tab as a "Recorded run" (the macro
+`replay-<recording>`), and the connector starts it like any macro. It runs the generic `replay: <recording>`
+step (`logic/Replay.kt`, part of the logic pack):
+
+- Every recorded tap, hold and swipe is played through the accessibility service along the same finger
+  path with the same timing; long holds are chained as strokes. The wait between moves is the recorded gap
+  (at most 60 s; the first at most 2 s).
+- Before a tap that landed on a word the recorder saw (the move's `label`), it waits until that word shows
+  near the same spot (up to 20 s). If it never shows, the run stops (`failed: the word ... never showed near ...`)
+  and says which move and where. Option **Wait for labels** (on).
+- If a battle starts that isn't in the recording, it fights the battle with `replay.battle_macro` and then plays
+  the walk it cut off again from its start. A battle counts as in the recording when one of the recorded frames
+  near that time shows `replay.battle_screen`. Without the `replay:` section in `game.yaml`, or with option
+  **Fight battles** off, the run stops at such a battle. Option **Fight battles** (on).
+- Option **Repeat** plays the run N times in a row.
+- Every tap goes through the purchase guard, and the run stops if the shop or a purchase popup is on screen.
+- A move made with more than one finger is played with one.

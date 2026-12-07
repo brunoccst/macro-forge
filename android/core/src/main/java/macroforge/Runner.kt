@@ -241,7 +241,36 @@ class Context(
         beforeInput()
         val (x1, y1) = px(start)
         val (x2, y2) = px(end)
-        val h = input.startHold(x1, y1, x2, y2, durationMs)
+        return awaitHold(input.startHold(x1, y1, x2, y2, durationMs), durationMs, watch)
+    }
+
+    /** How long the purchase check before the last [replayMove] tap took (ms): the replay takes it off the wait before the next move. */
+    var lastGuardMs = 0L
+        private set
+
+    /**
+     * Play one recorded move (the `replay` step): the finger follows [points] (ms since the press, x, y as
+     * screen fractions, at least one) with the recorded timing, long holds chained as strokes. Like [hold],
+     * [watch] sees the ms held so far and may lift the finger early by returning true. A [tap] first goes
+     * through the purchase guard, like any other tap.
+     */
+    fun replayMove(points: List<Triple<Long, Double, Double>>, tap: Boolean, watch: (Long) -> Boolean): HoldResult {
+        beforeInput()
+        // a tap reads the text on screen for a purchase popup too; a hold or swipe only checks for the shop
+        val t0 = System.currentTimeMillis()
+        guardPurchases(null, blind = tap)
+        lastGuardMs = System.currentTimeMillis() - t0
+        val total = maxOf(points.last().first, 40L)
+        val w = capture.width.toFloat()
+        val h = capture.height.toFloat()
+        val finger = input.startPath(total, 100, 1f) { t ->
+            val (x, y) = RecordedRuns.positionAt(points, t)
+            (x * w).toFloat() to (y * h).toFloat()
+        }
+        return awaitHold(finger, total, watch)
+    }
+
+    private fun awaitHold(h: InputService.Hold, durationMs: Long, watch: (Long) -> Boolean): HoldResult {
         var stoppedAt: Long? = null
         val giveUp = System.currentTimeMillis() + durationMs + 5000
         while (h.done.count > 0 && System.currentTimeMillis() < giveUp) {
@@ -324,6 +353,19 @@ class Context(
         Runner.waitWhilePaused(stopRequested)
     }
 
+    /** Wait exactly [ms] (no random extra, unlike [wait]); a stop request ends the run, a pause holds it. */
+    fun waitExact(ms: Long) {
+        val end = System.currentTimeMillis() + ms
+        while (System.currentTimeMillis() < end) {
+            if (stopRequested.get()) throw StopScenario("stop requested")
+            Thread.sleep(minOf(20L, maxOf(1L, end - System.currentTimeMillis())))
+        }
+        Runner.waitWhilePaused(stopRequested)
+    }
+
+    /** The app's own Android context (for its files), or a stop when the accessibility service is off. */
+    val appContext: android.content.Context get() = input
+
     fun stop(reason: String): Nothing = throw StopScenario(reason)
 }
 
@@ -359,8 +401,8 @@ abstract class Scenario {
 
 /**
  * Macros are .yaml files: the macro library downloaded from the GitHub project
- * (files/library/macros, see [MacroLibrary]) and the custom ones Claude saved through the
- * phone connector (files/macros), which are listed under Custom.
+ * (files/library/macros, see [MacroLibrary]), the custom ones Claude saved through the
+ * phone connector (files/macros) and the recorded runs ([RecordedRuns]), which are listed under My macros.
  */
 object Scenarios {
     fun userDir(context: android.content.Context) = java.io.File(context.filesDir, "macros").apply { mkdirs() }
@@ -373,6 +415,10 @@ object Scenarios {
             // a library macro keeps its name: a custom one can't replace it
             load({ f.readText() }, f.name, custom = true)?.let { if (it.name !in found) found[it.name] = it }
         }
+        // the recorded runs, replayed by the `replay` step (listed with the custom macros)
+        val battleFolders = found[GameProfile.current.replay.battleMacro]?.templateFolders.orEmpty()
+        runCatching { RecordedRuns.scenarios(context, battleFolders) }.onFailure { MacroLog.e("could not list the recorded runs", it) }
+            .getOrDefault(emptyList()).forEach { if (it.name !in found) found[it.name] = it }
         // each macro takes over the options of the macros it runs (custom ones too)
         link(found.values)
         return found.values.toList()
