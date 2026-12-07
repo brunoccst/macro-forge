@@ -145,4 +145,4 @@ storage, usable in macros by name: `found('my_button')`, `tap: my_button`.
 
 ## Recording a run
 
-⏺ on the floating buttons (and the connector's `start_recording`) records a run the user plays by hand: touches through the app's own ADB, frames, banner text, map views. See `recording.md`. Code: `Recorder.kt`, `AppAdb.kt`, `TouchLog.kt`, `AdbSetupActivity.kt`, `RecordingActivity.kt`.
+The camera button on the floating buttons (and the connector's `start_recording`) records a run the user plays by hand: touches through the app's own ADB, frames, banner text, map views. See `recording.md`. Code: `Recorder.kt`, `AppAdb.kt`, `TouchLog.kt`, `AdbSetupActivity.kt`, `RecordingActivity.kt`.

@@ -42,7 +42,7 @@ stays.
 
 ## Recording
 
-- On the phone: tap **⏺ Record** on the floating buttons, play, tap **⏹ Stop recording**, name it.
+- On the phone: tap the **camera button** on the floating buttons, play, tap the same button again (now showing a stop square), name it.
 - From the connector: `start_recording`, the user plays, `stop_recording` with a name. While a
   recording runs, the connector's tap and swipe tools are refused.
 - Then `list_recordings`, `read_recording` (JSON; `frame_ms` or `map_view` for a picture) and

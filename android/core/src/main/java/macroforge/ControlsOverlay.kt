@@ -54,9 +54,9 @@ class ControlsOverlay(private val service: InputService) {
     private val stop = round(R.drawable.overlay_stop, "Stop")
     private val restart = round(R.drawable.overlay_restart, "Restart")
     private val home = round(R.drawable.overlay_home, "Switch between the app and the game")
-    /** ⏺ starts recording a run played by hand (Recorder); while recording only ⏹ shows. */
-    private val record = pill("⏺ Record")
-    private val recordStop = pill("⏹ Stop recording").apply { visibility = View.GONE; setTextColor(Color.parseColor("#B71C1C")) }
+    /** The camera button starts recording a run played by hand (Recorder); while recording only its stop version shows. */
+    private val record = round(R.drawable.overlay_record, "Record a run")
+    private val recordStop = round(R.drawable.overlay_record_stop, "Stop recording").apply { visibility = View.GONE }
     private val recordListener: () -> Unit = { main.post { refresh() } }
     private var wasRecording = false
     private val liveLog = LiveLogOverlay(service)
@@ -245,7 +245,7 @@ class ControlsOverlay(private val service: InputService) {
             val err = Recorder.start(service)
             main.post {
                 record.isEnabled = true
-                if (err != null) MacroLog.i("recording: $err") else MacroLog.i("recording: play as usual, then ⏹")
+                if (err != null) MacroLog.i("recording: $err") else MacroLog.i("recording: play as usual, then tap the camera button again")
             }
         }.start()
     }
