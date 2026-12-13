@@ -224,7 +224,7 @@ these options, read by `macroforge.logic.Parts` (`parse`, `startError`, `outcome
 | Option | Meaning |
 |---|---|
 | `from`, `to` | A part's number (1-based) or name. Empty = the first / the last part. |
-| `repeat` | Passes over one part (`from` = `to`). After each pass the macro walks back to the part's arrival spot. |
+| `repeat` | Passes over one part (`from` = `to`), only with `dry_run` on (a stop taken in one pass is gone in the next). After each pass the macro walks back to the part's arrival spot. |
 | `dry_run` | Walk the fixed route and stop at each stop, but never tap it. Log: `dry run: chest 2/5 at (x, y): ! seen`. |
 
 Rules for a macro that offers them:

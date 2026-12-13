@@ -28,7 +28,9 @@ class PartsTest {
         assertNotNull(Parts.parse(mapOf("from" to "9"), names).error)
         assertNotNull(Parts.parse(mapOf("from" to "3", "to" to "2"), names).error)
         // a repeat over several parts is refused
-        assertNotNull(Parts.parse(mapOf("from" to "1", "to" to "2", "repeat" to "3"), names).error)
+        assertNotNull(Parts.parse(mapOf("from" to "1", "to" to "2", "repeat" to "3", "dry_run" to "on"), names).error)
+        // a repeat without a dry run is refused
+        assertNotNull(Parts.parse(mapOf("from" to "2", "to" to "2", "repeat" to "3"), names).error)
         assertNull(Parts.parse(mapOf("from" to "2", "to" to "2", "repeat" to "3", "dry_run" to "true"), names).error)
     }
 

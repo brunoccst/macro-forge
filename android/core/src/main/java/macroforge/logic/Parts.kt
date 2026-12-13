@@ -64,7 +64,10 @@ object Parts {
         if (from > to) return Parsed(null, "from (part ${from + 1}) is after to (part ${to + 1})")
         val repeat = params["repeat"]?.trim()?.removeSuffix(".0")?.toIntOrNull()?.coerceAtLeast(1) ?: 1
         if (repeat > 1 && from != to) return Parsed(null, "repeat needs one part: set from and to to the same part")
-        return Parsed(Range(from, to, total, repeat, isOn(params["dry_run"]), fromGiven, toGiven), null)
+        val dry = isOn(params["dry_run"])
+        // a stop taken in one pass is gone in the next: only a pass that taps nothing can be repeated
+        if (repeat > 1 && !dry) return Parsed(null, "repeat needs dry_run on (a chest or pickup already taken is gone in the next pass)")
+        return Parsed(Range(from, to, total, repeat, dry, fromGiven, toGiven), null)
     }
 
     /** The message to stop with when the party is on part [current] (0-based, null: not on any part) but the run starts at [range]'s `from`. */
