@@ -216,6 +216,23 @@ its own battle settings, and one routine can run a basic macro differently from 
 **Reuse first.** Before writing steps into a macro, ask whether that part could be a basic macro
 other macros run (`macros/basic/`): its options then reach every macro using it for free.
 
+## Run a part
+
+A macro made of numbered parts (the maps of a dungeon, the worlds of a side dimension) can offer
+these options, read by `macroforge.logic.Parts` (`parse`, `startError`, `outcome`):
+
+| Option | Meaning |
+|---|---|
+| `from`, `to` | A part's number (1-based) or name. Empty = the first / the last part. |
+| `repeat` | Passes over one part (`from` = `to`). After each pass the macro walks back to the part's arrival spot. |
+| `dry_run` | Walk the fixed route and stop at each stop, but never tap it. Log: `dry run: chest 2/5 at (x, y): ! seen`. |
+
+Rules for a macro that offers them:
+
+- A run that starts past part 1 never enters (no key spent). If the party is not on the `from` part it stops at once: "party is on map 1, not map 2".
+- With `to` given (or `repeat` over 1) the run stops on that part before taking its exit.
+- The outcome reads "part run: maps 2-2, pass 1/3, dry run". Part runs are left out of par times and the Statistics totals.
+
 ## Templates and screens
 
 A template is a small crop of the screen (a button label, an icon) that the app looks for with
