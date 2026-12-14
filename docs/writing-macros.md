@@ -95,7 +95,7 @@ Actions (one key each):
 | any step of the game plugin | the game's own steps, written in Kotlin (game.yaml `plugin:`, see [game-profile.md](game-profile.md)) |
 
 Expressions can use the params, variables and `found('t')`, `captured('t')`, `text_has('s')`,
-`screen_text(y0, y1)`, `text_after('marker', y0, y1)` (the text after a marker, e.g. a mail's rewards without its title), `game_in_front()`, `ad_in_front()`, `game_screen()` (the game's own
+`screen_text(y0, y1)`, `text_after('marker', y0, y1)` (the text after a marker, e.g. a mail's rewards without its title), `text_x('s', x0, y0, x1, y1)` / `text_y(...)` (the centre, 0..1, of the line saying `s` inside that box of the screen, -1 when there is none: `tap: {x: text_x(...), y: text_y(...)}` taps it), `game_in_front()`, `ad_in_front()`, `game_screen()` (the game's own
 activity in front: no commercial), `on_wifi()` (the phone is on Wi-Fi or another unmetered network), `view_moved()`, `now()`, `pick(i, a, b, ...)`, and three
 signs that a commercial has played to its end, so a macro can close it then instead of after a
 fixed time (logic/AdSigns.kt):

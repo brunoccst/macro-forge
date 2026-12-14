@@ -41,7 +41,7 @@ import org.snakeyaml.engine.v2.api.LoadSettings
  *
  * The steps run in logic/FlowRun.kt, which ships in the downloadable logic pack (see Logic.kt).
  *
- * Expression functions: found('t'), captured('t'), text_has('s'), screen_text(y0, y1), game_in_front(), ad_in_front(), on_wifi(), view_moved(), now(), pick(i, a, b, ...)
+ * Expression functions: found('t'), captured('t'), text_has('s'), text_x('s', x0, y0, x1, y1), text_y('s', x0, y0, x1, y1), screen_text(y0, y1), game_in_front(), ad_in_front(), on_wifi(), view_moved(), now(), pick(i, a, b, ...)
  */
 class FlowScenario(val spec: Map<String, Any?>, val source: String,
                    /** Saved by Claude through the phone connector, not from the macro library: listed under Custom. */

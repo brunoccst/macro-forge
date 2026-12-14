@@ -252,6 +252,12 @@ class FlowRun(private val scenario: FlowScenario, private val plugin: GamePlugin
                 val at = all.indexOf(marker, ignoreCase = true)
                 if (at < 0) "" else all.substring(at + marker.length).trim().take(300)
             }
+            // where a text is: the x (or y) 0..1 of the line containing `text` whose centre lies in the box
+            // x0,y0,x1,y1, else -1. E.g. a chip in the top-left corner: text_x('google play', 0, 0, 0.35, 0.25)
+            "text_x", "text_y" -> {
+                val at = TextSpot.find(texts(ctx), Expr.str(args[0]), Expr.num(args[1]), Expr.num(args[2]), Expr.num(args[3]), Expr.num(args[4]))
+                if (at == null) -1.0 else if (name == "text_x") at.first else at.second
+            }
             // a list row still to do: the height (0..1) of the top-most text line containing `anchor`
             // (between heights y0..y1) with no text containing `mark` on the same line, else -1.
             // E.g. text_row_without('utc', 'opened', 0.15, 0.85): the first inbox item not opened yet.
