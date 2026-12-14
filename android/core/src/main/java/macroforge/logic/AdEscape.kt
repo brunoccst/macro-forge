@@ -80,7 +80,7 @@ object AdEscape {
     }
 
     /** One ADB shell command. A command that prints nothing may end its stream with "Stream closed": that is empty output, not a failure. */
-    private fun adb(s: Context, command: String): String =
+    private fun adb(s: android.content.Context, command: String): String =
         try { AppAdb.shell(s, command) } catch (e: java.io.IOException) {
             if (e.message?.contains("Stream closed", ignoreCase = true) == true) "" else throw e
         }
