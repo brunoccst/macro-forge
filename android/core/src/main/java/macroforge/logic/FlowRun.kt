@@ -85,7 +85,7 @@ class FlowRun(private val scenario: FlowScenario, private val plugin: GamePlugin
             "home" in a -> AdEscape.home()
             // a commercial that won't close (no X, Back ignored): Home, then the game's own screen
             "leave_ad" in a -> AdEscape.leave(ctx)
-            // the last resort: swipe the game away in recent apps; sets `closed`
+            // the last resort: force-stop the game over the app's ADB; sets `closed`
             "force_close" in a -> vars["closed"] = AdEscape.forceClose(ctx)
             "wait" in a -> ctx.timed("wait") { ctx.wait(num(ctx, a["wait"])) }
             "launch" in a -> ctx.launchApp(Expr.str(value(ctx, a["launch"])))

@@ -9,7 +9,7 @@ import org.snakeyaml.engine.v2.api.LoadSettings
  * the game: it asks [current]. The logic pack may read a newer copy from the macro pack.
  */
 data class GameProfile(
-    /** The game's name, also the name of its card in recent apps. */
+    /** The game's name, used in logs. */
     val name: String,
     /** This app's name. */
     val appName: String,

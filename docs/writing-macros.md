@@ -84,8 +84,8 @@ Actions (one key each):
 | `drag: {from: [x, y], to: [x, y], ms: expr}` | press, slide, hold |
 | `walk: {dir: expr, ms: expr}` | walk (-1 left, 1 right, `up`, `down`) |
 | `back: true`, `wait: s`, `launch: package` | |
-| `home: true`, `leave_ad: true` | Android Home; leave a commercial that won't close (no X, Back ignored): Home, then the game's own screen, which closes the commercial's activity (never tap inside a commercial) |
-| `force_close: true` | the last resort for such a commercial: force-close the game, i.e. swipe the game's own card away in recent apps (found by its name; nothing else there is touched), then Home; sets `closed` |
+| `home: true`, `leave_ad: true` | Android Home; leave a commercial that won't close (no X, Back ignored): the game's own screen (CLEAR_TOP), which closes the commercial's activity (never tap inside a commercial) |
+| `force_close: true` | the last resort for such a commercial: force-close the game with the app's own ADB link (`am force-stop`, then checks the process is gone); sets `closed`. Needs the one-time ADB pairing and Wireless debugging on; if not ready it logs "ADB not ready: ...", sets `closed` false and does nothing else (no swipe, no Home) |
 | `log: "text {expr}"`, `status: "text {expr}"` | write to the log; `status` also shows on the live log line |
 | `set: {var: expr}`, `count: stat`, `stop: "reason"` | variables, counters, end the run (`stop: "failed: why"` ends it as failed, like getting stuck: see Routines) |
 | `got: "reward text {expr}"` or `got: {item: "Name", n: expr}` | what the macro got (the items a reward text names, "Gold Coin x5"): shown in the outcome message at the end and kept on the Statistics page |
