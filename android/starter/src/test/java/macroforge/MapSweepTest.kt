@@ -23,9 +23,12 @@ class MapSweepTest {
             val nx = (ox - (to.x - from.x)).coerceIn(0.0, mw - 1.0)
             val ny = (oy - (to.y - from.y)).coerceIn(0.0, mh - 1.0)
             val moved = nx != ox || ny != oy
+            last = Point(ox - nx, oy - ny)
             ox = nx; oy = ny
             return moved
         }
+        var last: Point? = null
+        override fun shift() = last
     }
 
     private fun grid(mw: Double, mh: Double): List<Pair<String, Point>> {
@@ -117,5 +120,25 @@ class MapSweepTest {
         assertEquals(first.ox, again.ox, 1e-9)
         assertEquals(first.oy, again.oy, 1e-9)
         assertEquals(rec.drags.size, again.drags)
+    }
+
+    @Test fun aShortPathReachesTheSameViewWithFewerDrags() {
+        val labels = grid(2.4, 2.0)
+        val first = FakeMap(2.4, 2.0, 0.5, 0.4, labels)
+        val rec = MapSweep.Recording(first)
+        MapSweep.sweep(rec, safe) { read -> read.any { it.text == "Corner" } }
+        val short = rec.short(safe)!!
+        assertTrue("short ${short.size} vs ${rec.drags.size}", short.size < rec.drags.size)
+        val again = FakeMap(2.4, 2.0, 0.5, 0.4, labels)
+        MapSweep.replay(again, short)
+        assertEquals(first.ox, again.ox, 0.02)
+        assertEquals(first.oy, again.oy, 0.02)
+        assertTrue(again.read().any { it.text == "Corner" })
+    }
+
+    @Test fun noShortPathWhenAShiftIsNotMeasured() {
+        val d = listOf(MapSweep.Drag(Point(0.5, 0.5), Point(0.3, 0.5)))
+        assertEquals(null, MapSweep.shortPath(d, listOf(null), safe))
+        assertEquals(emptyList<MapSweep.Drag>(), MapSweep.shortPath(d + d, listOf(Point(-0.2, 0.0), Point(0.2, 0.0)), safe))
     }
 }
