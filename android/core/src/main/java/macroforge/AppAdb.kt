@@ -213,7 +213,20 @@ object AppAdb {
 
     /** Run [command] as the shell user and return its output (gives up after [timeoutMs]). Blocking; connect first. */
     fun shell(context: Context, command: String, timeoutMs: Long = 15_000): String {
-        val f = pool.submit<String> { manager(context).openStream("shell:$command").use { s -> s.openInputStream().bufferedReader().readText() } }
+        val f = pool.submit<String> {
+            manager(context).openStream("shell:$command").use { s ->
+                val out = StringBuilder()
+                val r = s.openInputStream().bufferedReader()
+                try {
+                    val buf = CharArray(4096)
+                    while (true) { val n = r.read(buf); if (n < 0) break; out.append(buf, 0, n) }
+                } catch (e: java.io.IOException) {
+                    // a command that prints nothing ends its stream with "Stream closed": that is the end of its output
+                    if (e.message?.contains("Stream closed", ignoreCase = true) != true) throw e
+                }
+                out.toString()
+            }
+        }
         return try { f.get(timeoutMs, TimeUnit.MILLISECONDS) } catch (e: TimeoutException) {
             f.cancel(true); throw java.io.IOException("adb shell timed out: $command")
         } catch (e: ExecutionException) { throw e.cause ?: e }
