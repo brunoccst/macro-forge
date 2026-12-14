@@ -60,9 +60,9 @@ object AdEscape {
                 return false
             }
             try {
-                AppAdb.shell(s, "am force-stop $pkg")
+                adb(s, "am force-stop $pkg")
                 ctx.wait(1.5)
-                val left = AppAdb.shell(s, "pidof $pkg").trim()
+                val left = adb(s, "pidof $pkg").trim()
                 if (left.isEmpty()) MacroLog.i("the game is closed (am force-stop)")
                 else MacroLog.e("force close failed: the game is still running (process $left) after am force-stop", null)
                 return left.isEmpty()
@@ -78,4 +78,10 @@ object AdEscape {
         }
         return false
     }
+
+    /** One ADB shell command. A command that prints nothing may end its stream with "Stream closed": that is empty output, not a failure. */
+    private fun adb(s: android.content.Context, command: String): String =
+        try { AppAdb.shell(s, command) } catch (e: java.io.IOException) {
+            if (e.message?.contains("Stream closed", ignoreCase = true) == true) "" else throw e
+        }
 }
