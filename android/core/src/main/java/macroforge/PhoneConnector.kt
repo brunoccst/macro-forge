@@ -217,7 +217,7 @@ object PhoneConnector {
 
     /** Tools that don't need the screen on (macro files, updates). */
     private val NO_SCREEN = setOf("list_templates", "list_macros", "read_macro", "save_macro", "delete_macro", "update_app", "update_macros", "stuck_screenshot",
-        "list_recordings", "read_recording", "delete_recording")
+        "list_recordings", "read_recording", "delete_recording", "list_trails", "read_trail", "list_fallbacks")
 
     /** Tools that touch the screen: not while a macro is driving it. */
     private val DRIVES = setOf("tap", "swipe", "back", "walk", "launch_game")
@@ -260,6 +260,9 @@ object PhoneConnector {
                 "floating_controls" -> t.floatingControls(a)
                 "start_recording" -> t.startRecording()
                 "stop_recording" -> t.stopRecording(a)
+                "list_trails" -> t.listTrails(a)
+                "read_trail" -> t.readTrail(a)
+                "list_fallbacks" -> t.listFallbacks(a)
                 "list_recordings" -> t.listRecordings()
                 "read_recording" -> t.readRecording(a)
                 "delete_recording" -> t.deleteRecording(a)
@@ -367,6 +370,16 @@ object PhoneConnector {
         McpServer.McpTool("start_recording", "Start recording a run the USER plays by hand on the phone (needs the one-time Wireless debugging pairing; if it isn't set up the phone shows the setup and this says so). The app keeps every touch (taps, holds, turning swipes), a frame of the screen every 0.5 s, the text of item banners and the area map views. Tell the user to play, then stop with stop_recording. Taps and swipes by you are refused while it runs.", emptyMap()),
         McpServer.McpTool("stop_recording", "Stop the recording and keep it on the phone under a name. It never leaves the phone except through read_recording.",
             mapOf("name" to str("lowercase letters, digits, - and _, e.g. dungeon-map-1")), listOf("name")),
+        McpServer.McpTool("list_trails", "The trails of past macro runs kept on the phone (every run's taps, holds, log lines, screens and what the game steps added: legs, map reads, pickups, fallbacks), newest first: file, start, macro, length, outcome, how many fallbacks, size. Kept up to 100 MB and 90 days, long after macro_status's 600 log lines are gone.",
+            mapOf("macro" to str("only this macro's trails"), "limit" to mapOf("type" to "integer", "description" to "how many (default 20)"))),
+        McpServer.McpTool("read_trail", "Read one run's trail as JSON lines (t = ms since the run started, k = kind: start, log, status, tap, drag, hold, move, back, screen, part, fallback, fixed, end, plus the game's own kinds). Page through it, and filter, so only what you need comes back.",
+            mapOf("run" to str("file name from list_trails, the start of one (e.g. 20261214-0830), or last (default)"),
+                "kinds" to mapOf("type" to "array", "items" to mapOf("type" to "string"), "description" to "only these kinds, e.g. [\"leg\", \"fallback\"] (default: all)"),
+                "find" to str("only events containing this text (case ignored)"),
+                "from" to mapOf("type" to "integer", "description" to "skip this many matching events (default 0)"),
+                "limit" to mapOf("type" to "integer", "description" to "how many events (default 100, up to 500)"))),
+        McpServer.McpTool("list_fallbacks", "The open fallbacks: every time a macro fell back to discovery where a fixed path or stored spot should have worked, from the kept trails, grouped (macro and spot), most often first, with what was expected and what was found. A fallback leaves the list once a later run passed that spot on the fixed path. Each one is a bug to fix.",
+            mapOf("macro" to str("only this macro's"))),
         McpServer.McpTool("list_recordings", "The recordings saved on the phone, with their size.", emptyMap()),
         McpServer.McpTool("read_recording", "A saved recording as JSON: gestures (down_ms, gap_ms, dur_ms, points [ms since the press, x, y as screen fractions], label = the text under a tap), lines (banner texts that matched, with the time), map_views (times the area map was open). Save the JSON to a file and split it into taps, holds and turns with tools/macroforge_recording.py. With frame_ms or map_view it returns a picture instead: the frame nearest to that time, or the Nth map view.",
             mapOf("name" to str("recording name"), "points" to mapOf("type" to "boolean", "description" to "include each move's points (default true)"),

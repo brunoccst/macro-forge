@@ -39,6 +39,7 @@ class Timings {
         // a cap on how many parts and how deep, so a run that times in a loop can't grow without end
         if (stack.size >= MAX_DEPTH || (p !in entries && entries.size >= MAX_PARTS)) return@synchronized null
         stack += name
+        RunTrail.event("part", mapOf("in" to p))
         Part(p, stack.size, System.currentTimeMillis(), parMs)
     }
 
@@ -48,6 +49,7 @@ class Timings {
         synchronized(this) {
             while (stack.size >= part.depth) stack.removeAt(stack.size - 1)
             addAt(part.path, System.currentTimeMillis() - part.t0, 1)
+            RunTrail.event("part", mapOf("out" to part.path, "ms" to System.currentTimeMillis() - part.t0))
             if (part.par > 0) entries[part.path]?.let { it[2] = part.par }
         }
     }

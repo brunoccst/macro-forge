@@ -63,6 +63,7 @@ object RunSummary {
         lines += (if (o == RunStats.Outcome.DONE) "Result: " else "Why: ") + r.reason
         if (o != RunStats.Outcome.DONE) lines += where(r)
         r.shot?.let { lines += shotLine(it) }
+        lines += fallbackLines(r)
         lines += body(listOf(r))
         timeLine(r)?.let { lines += it }
         overParLine(r)?.let { lines += it }
@@ -90,6 +91,7 @@ object RunSummary {
         if (end.startsWith("safety stop")) lines += "The remaining steps were skipped after the safety stop."
         if (skipping != null && skipped.isNotEmpty()) lines += "Skipped (${skipping}): " + skipped.joinToString { pretty(it) }
         if (off.isNotEmpty()) lines += "Skipped (off): " + off.joinToString { pretty(it) }
+        for (s in steps) lines += fallbackLines(s).map { "${pretty(s.macro)} — $it" }
         for (s in bad.filter { it.outcome != RunStats.Outcome.STOPPED }) {
             lines += "${pretty(s.macro)} — " + where(s).removePrefix("Where: ")
             s.shot?.let { lines += shotLine(it) }
@@ -98,6 +100,10 @@ object RunSummary {
         for (s in steps) overParLine(s)?.let { lines += "${pretty(s.macro)} — $it" }
         return Outcome(title, bad.none { it.outcome != RunStats.Outcome.STOPPED } && missing.isEmpty() && skipping == null, lines, routine)
     }
+
+    /** The run's fallbacks (discovery where a fixed path should have worked), each with "saved for fixing" when its trail was kept. */
+    fun fallbackLines(r: RunStats.Record): List<String> =
+        r.fallbacks.map { "Fell back to discovery: $it" + if (r.trail != null) " (saved for fixing)" else "" }
 
     /** Where the run's time went: the parts that took longest themselves ([Timings.hotspots]). */
     fun timeLine(r: RunStats.Record, top: Int = 5): String? {

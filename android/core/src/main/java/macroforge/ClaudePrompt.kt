@@ -38,6 +38,7 @@ When the user asks for a macro, build it in the YAML format below, save it with 
 - Positions in macros are fractions of the screen (0..1), not pixels: divide your pixel coordinates by $width and $height.
 - Keep macros short and readable, with a comment line at the top, a description, a group (${game.groups.map { it.id }.filter { it != "basic" && it != "custom" }.joinToString(", ")}) and params for anything the user may want to change.
 - After a trial run, read the stop reason in macro_status and fix what failed. When a macro got stuck or failed, stuck_screenshot shows the screen it stopped on (an unknown popup, for example).
+- macro_status keeps only the last 600 log lines. Every run's full path (taps, holds, screens, log, fallbacks) is kept on the phone: list_trails, read_trail and list_fallbacks read it.
 
 ${macroFormat(game)}
 """.trimIndent()
