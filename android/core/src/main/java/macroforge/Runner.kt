@@ -76,6 +76,37 @@ class Context(
 
     fun count(stat: String, by: Int = 1) { stats[stat] = (stats[stat] ?: 0) + by }
 
+    // --- the run's trail ([RunTrail]) ----------------------------------------------------------
+
+    private fun round(v: Double) = Math.round(v * 1000) / 1000.0
+    private fun pt(p: Point) = listOf(round(p.x), round(p.y))
+
+    /**
+     * Add an event to the run's trail (kept long after the log's 600 lines): [kind] says what it is
+     * ("leg", "map", "pickup"...), [fields] what the game knows (positions as screen fractions, names, counts).
+     */
+    fun trail(kind: String, fields: Map<String, Any?> = emptyMap()) = RunTrail.event(kind, fields)
+
+    /** What this run (and the macros it runs) fell back to, as lines for the outcome message; shared with the macros run inside. */
+    var fallbacks: MutableList<String> = ArrayList()
+        internal set
+
+    /**
+     * The macro fell back to discovery (a search, a look around) where a fixed path or stored spot
+     * should have worked. [what] names it in plain words; [fields] say what was expected and what was
+     * found (e.g. "expected" and "found" positions), so the stored spot can be fixed afterwards. It is
+     * logged, added to the run's outcome, and saved in the trail ([RunTrail.fallbacks] lists the open ones).
+     * [key] groups the same fallback over runs (default: [what]).
+     */
+    fun fallback(what: String, fields: Map<String, Any?> = emptyMap(), key: String = what) {
+        MacroLog.i("FALLBACK (discovery): $what")
+        synchronized(fallbacks) { if (what !in fallbacks && fallbacks.size < 30) fallbacks += what }
+        RunTrail.fallback(what, fields + ("key" to key))
+    }
+
+    /** The fixed path or stored spot [key] worked this time: an open fallback with that key is closed ([RunTrail.fallbacks]). */
+    fun fixed(key: String) = RunTrail.event("fixed", mapOf("key" to key))
+
     /** The macro got [n] of [item]. */
     fun got(item: String, n: Int = 1) {
         val name = item.trim().ifEmpty { return }
@@ -188,6 +219,7 @@ class Context(
         val p = point(target)
         guardPurchases(target as? String, blind = target !is String)
         val (x, y) = px(p)
+        RunTrail.event("tap", mapOf("x" to round(p.x), "y" to round(p.y), "on" to (target as? String)))
         input.tap(x, y)
     }
 
@@ -224,6 +256,7 @@ class Context(
         beforeInput()
         val (x1, y1) = px(start)
         val (x2, y2) = px(end)
+        RunTrail.event("drag", mapOf("from" to pt(start), "to" to pt(end), "ms" to durationMs))
         input.stroke(x1, y1, x2, y2, durationMs)
     }
 
@@ -241,7 +274,10 @@ class Context(
         beforeInput()
         val (x1, y1) = px(start)
         val (x2, y2) = px(end)
-        return awaitHold(input.startHold(x1, y1, x2, y2, durationMs), durationMs, watch)
+        val r = awaitHold(input.startHold(x1, y1, x2, y2, durationMs), durationMs, watch)
+        RunTrail.event("hold", mapOf("from" to pt(start), "to" to pt(end), "ms" to durationMs, "held" to r.heldMs,
+            "stopped" to r.stoppedAtMs, "cancelled" to r.cancelled.takeIf { it }))
+        return r
     }
 
     /** How long the purchase check before the last [replayMove] tap took (ms): the replay takes it off the wait before the next move. */
@@ -267,7 +303,10 @@ class Context(
             val (x, y) = RecordedRuns.positionAt(points, t)
             (x * w).toFloat() to (y * h).toFloat()
         }
-        return awaitHold(finger, total, watch)
+        val r = awaitHold(finger, total, watch)
+        RunTrail.event("move", mapOf("from" to pt(Point(points.first().second, points.first().third)), "to" to pt(Point(points.last().second, points.last().third)),
+            "ms" to total, "held" to r.heldMs, "stopped" to r.stoppedAtMs, "tap" to tap.takeIf { it }))
+        return r
     }
 
     private fun awaitHold(h: InputService.Hold, durationMs: Long, watch: (Long) -> Boolean): HoldResult {
@@ -288,13 +327,14 @@ class Context(
         return HoldResult(h.heldMs.coerceAtMost(durationMs + 500), stoppedAt, h.cancelled)
     }
 
-    fun back() { input.back() }
+    fun back() { RunTrail.event("back"); input.back() }
 
     /** Tap exactly at [p] (no jitter): for moving targets aimed at precisely. */
     fun tapExact(p: Point) {
         beforeInput()
         guardPurchases(null, blind = false)
         val (x, y) = px(p)
+        RunTrail.event("tap", mapOf("x" to round(p.x), "y" to round(p.y), "exact" to true))
         input.tap(x, y)
     }
 
@@ -336,7 +376,7 @@ class Context(
     /** A context for a macro run inside this one: same screen, input, stop and pause. */
     fun child(vision: Vision, params: Map<String, String>) =
         Context(capture, files, vision, params, stopRequested, depth + 1, timings).also {
-            it.store = store; it.debugDir = debugDir; it.findMacro = findMacro; it.userTemplates = userTemplates; it.optionsOf = optionsOf
+            it.fallbacks = fallbacks; it.store = store; it.debugDir = debugDir; it.findMacro = findMacro; it.userTemplates = userTemplates; it.optionsOf = optionsOf
         }
 
     /** Where macros may leave debug images (the app's own storage). */
@@ -575,7 +615,9 @@ object Runner {
         if (!running.compareAndSet(false, true)) return "a macro is already running"
         val startedAt = System.currentTimeMillis()
         RunStats.init(app)
+        RunTrail.init(app.filesDir)
         MacroStore.init(app)
+        RunTrail.begin(scenario.name, startedAt, source, routine)
         val reportsMark = RunStats.reportsMark(app.filesDir)
         stopRequested.set(false)
         paused.set(false)
@@ -619,9 +661,10 @@ object Runner {
         val step = MacroLog.status.ifEmpty { null }
         // stuck, failed or a safety stop: keep the screen as it is now, to see afterwards what stopped it
         val shot = if (StuckShots.wanted(reason)) saveStuckShot(capture, app, scenario.name, reason, step, lastScreen) else null
+        val trail = RunTrail.end(reason, RunStats.classify(reason).name, shot)
         val record = RunStats.Record(scenario.name, startedAt, System.currentTimeMillis(), reason, HashMap(ctx.stats),
             runCatching { RunStats.reportsSince(app.filesDir, reportsMark) }.getOrDefault(emptyList()), source, routine,
-            LinkedHashMap(ctx.items), step, lastScreen, shot, ctx.timings.snapshot())
+            LinkedHashMap(ctx.items), step, lastScreen, shot, ctx.timings.snapshot(), synchronized(ctx.fallbacks) { ctx.fallbacks.toList() }, trail)
         // where the time went, in one line (the parts themselves are in the run's statistics)
         Timings.hotspots(record.times, 5).takeIf { it.isNotEmpty() }?.let { h ->
             MacroLog.i("time: " + h.joinToString("; ") { Timings.line(it.first, it.second, record.ms) })
@@ -722,6 +765,7 @@ object Runner {
             } else { away = true; gate.reset() }
             if (ctx.screen != last) {
                 MacroLog.i("screen: ${ctx.screen ?: "unknown"}")
+                RunTrail.event("screen", mapOf("name" to ctx.screen))
                 last = ctx.screen
                 ctx.screen?.let { lastScreen = "${scenario.name}: $it" }
                 ctx.screen?.let { s ->

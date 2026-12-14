@@ -339,6 +339,45 @@ class PhoneTools(
         return ToolResult(text, android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP))
     }
 
+    /** list_trails: the kept trails of past runs, newest first. */
+    fun listTrails(input: Map<String, Any?>): ToolResult {
+        RunTrail.init(app.filesDir)
+        val limit = (num(input["limit"]) ?: 20.0).toInt().coerceIn(1, 200)
+        val all = RunTrail.list(input["macro"]?.toString()?.trim()?.ifEmpty { null })
+        if (all.isEmpty()) return ToolResult("no trails kept yet: every macro run saves one when it ends")
+        val mb = all.sumOf { it.bytes } / 1024.0 / 1024.0
+        return ToolResult("${all.size} trails kept (%.1f MB; up to ${RunTrail.MAX_BYTES / 1024 / 1024} MB and ${RunTrail.MAX_DAYS} days), newest first:\n".format(mb) +
+            all.take(limit).joinToString("\n") { RunTrail.describe(it) } + "\n\nread_trail(run = <file name>) reads one.")
+    }
+
+    /** read_trail: a page of one run's trail. */
+    fun readTrail(input: Map<String, Any?>): ToolResult {
+        RunTrail.init(app.filesDir)
+        val run = input["run"]?.toString().orEmpty()
+        val f = RunTrail.find(run) ?: return ToolResult("no trail matches '$run' (see list_trails)", isError = true)
+        val kinds = (input["kinds"] as? List<*>)?.mapNotNull { it?.toString() }?.toSet().orEmpty()
+        val from = (num(input["from"]) ?: 0.0).toInt().coerceAtLeast(0)
+        val limit = (num(input["limit"]) ?: 100.0).toInt().coerceIn(1, 500)
+        val (lines, more) = RunTrail.read(f, kinds, input["find"]?.toString().orEmpty(), from, limit)
+        val head = "${f.name}: ${lines.size} event(s) from #$from" + if (more) "; more follow: pass from=${from + lines.size}" else "; that is all"
+        return ToolResult(head + "\n" + lines.joinToString("\n"))
+    }
+
+    /** list_fallbacks: the open fallbacks of the kept trails. */
+    fun listFallbacks(input: Map<String, Any?>): ToolResult {
+        RunTrail.init(app.filesDir)
+        val open = RunTrail.fallbacks(input["macro"]?.toString()?.trim()?.ifEmpty { null })
+        if (open.isEmpty()) return ToolResult("no open fallbacks in the kept trails: no run used discovery, or later runs fixed them")
+        val zone = java.util.TimeZone.getDefault()
+        val fmt = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US).apply { timeZone = zone }
+        return ToolResult("${open.size} open fallback(s), most often first:\n" + open.joinToString("\n") { o ->
+            "${o.macro} — ${o.what} (x${o.n}, last ${fmt.format(java.util.Date(o.last))}, trail ${o.run.removeSuffix(".jsonl.gz")}) " +
+                ObjectMapperHolder.json.writeValueAsString(o.fields)
+        })
+    }
+
+    private object ObjectMapperHolder { val json = com.fasterxml.jackson.databind.ObjectMapper() }
+
     fun stopMacro(): ToolResult {
         if (!Runner.isRunning) return ToolResult("no macro running")
         Runner.requestStop()

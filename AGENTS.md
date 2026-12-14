@@ -55,6 +55,7 @@ Run these from the repository root.
 | `relay/` | The Cloudflare Worker that gives the phone connector a public HTTPS address (`relay/README.md`) |
 | `tools/macroforge_pack.py` | Checks a game's macros and builds the macro pack the app downloads |
 | `tools/macroforge_recording.py` | Splits a recording of a run played by hand into taps, holds, flicks and turns (`docs/recording.md`) |
+| `tools/macroforge_trail.py` | Reads the trail of a macro run (`docs/run-trails.md`) |
 | `docs/writing-macros.md` | The macro format |
 | `docs/game-profile.md` | The `game.yaml` fields |
 | `docs/android-app.md` | The Android app |

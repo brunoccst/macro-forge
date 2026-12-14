@@ -18,6 +18,7 @@ object MacroLog {
     @Synchronized
     fun i(message: String) {
         Log.i(TAG, message)
+        RunTrail.event("log", mapOf("m" to message))
         lines.addLast("${fmt.format(Date())} $message")
         while (lines.size > 600) lines.removeFirst()
         val text = text()
@@ -39,12 +40,13 @@ object MacroLog {
 
     /** Log a step in plain words and show it on the live log (a repeat of the same words is shown, not logged again). */
     fun status(message: String) {
-        if (message != status) i(message)
+        if (message != status) { i(message); status = message }
         show(message)
     }
 
     /** Show [message] on the live log without a new log line (e.g. back to the task after a battle). */
     fun show(message: String) {
+        if (message != status) RunTrail.event("status", mapOf("m" to message))
         status = message
         val shown = if (prefix.isEmpty()) message else "$prefix · $message"
         main.post { statusListeners.forEach { it(shown) } }
