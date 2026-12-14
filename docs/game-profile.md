@@ -5,7 +5,7 @@ the profile instead of naming a game, so the same code serves any game with its 
 
 | Key | What it is |
 |---|---|
-| `name` | The game's name, also the name of its card in recent apps (force close) |
+| `name` | The game's name |
 | `package` | The game's Android package |
 | `activity` | The game's own activity. The same package with another activity in front is a commercial (`ad_in_front()`, `leave_ad`) |
 | `repo` | The GitHub repo that hosts the app's builds and packs |
