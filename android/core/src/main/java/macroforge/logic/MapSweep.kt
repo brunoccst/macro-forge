@@ -32,6 +32,12 @@ object MapSweep {
         fun read(): List<Ocr.Line>
         /** Drag from [from] to [to]; true when the view moved. */
         fun drag(from: Point, to: Point): Boolean
+        /**
+         * How far the map content really moved in the last [drag] that moved the view (fractions of the
+         * screen, positive x = content moved right, positive y = down), or null when it is not measured.
+         * A drag can move the content less than the finger moved (an edge stops it).
+         */
+        fun shift(): Point? = null
     }
 
     /** One drag that moved the view: where it started and ended (fractions of the screen). */
@@ -44,8 +50,47 @@ object MapSweep {
      */
     class Recording(private val inner: View) : View {
         val drags = ArrayList<Drag>()
+        /** The measured content shift of each drag of [drags] (null: not measured). */
+        val shifts = ArrayList<Point?>()
         override fun read() = inner.read()
-        override fun drag(from: Point, to: Point): Boolean = inner.drag(from, to).also { if (it) drags += Drag(from, to) }
+        override fun shift() = inner.shift()
+        override fun drag(from: Point, to: Point): Boolean = inner.drag(from, to).also {
+            if (it) { drags += Drag(from, to); shifts += inner.shift() }
+        }
+        /** The shortest drags with the same net effect as [drags] (see [shortPath]); null when a shift is missing. */
+        fun short(safe: Safe = Safe()): List<Drag>? = shortPath(drags, shifts, safe)
+    }
+
+    /** Net view movement below this (fraction of the screen) needs no drag. */
+    private const val NO_NET_MOVE = 0.02
+
+    /**
+     * The fewest drags that move the map content as far as [drags] did in all, from the real [shifts] each one
+     * measured (a drag stopped by an edge, or one that went back and forth, counts for what it really did).
+     * Each returned drag runs through the middle of [safe] and at most 80% of its size. Returns null when
+     * a shift is missing, so the caller keeps the recorded drags. An empty list means no net movement.
+     */
+    fun shortPath(drags: List<Drag>, shifts: List<Point?>, safe: Safe = Safe()): List<Drag>? {
+        if (drags.isEmpty() || shifts.size != drags.size || shifts.any { it == null }) return null
+        val moves = shifts.map { it!! }
+        val netX = moves.sumOf { it.x }
+        val netY = moves.sumOf { it.y }
+        // how far the content goes per unit of finger movement (a drag can slip or be eased)
+        fun gain(content: List<Double>, finger: List<Double>): Double {
+            val f = finger.sumOf { Math.abs(it) }
+            val c = content.sumOf { Math.abs(it) }
+            return if (f < 1e-6 || c < 1e-6) 1.0 else c / f
+        }
+        val gx = gain(moves.map { it.x }, drags.map { it.to.x - it.from.x })
+        val gy = gain(moves.map { it.y }, drags.map { it.to.y - it.from.y })
+        val fx = netX / gx
+        val fy = netY / gy
+        if (Math.abs(netX) < NO_NET_MOVE && Math.abs(netY) < NO_NET_MOVE) return emptyList()
+        val n = Math.ceil(maxOf(Math.abs(fx) / (safe.width * 0.8), Math.abs(fy) / (safe.height * 0.8)) - 1e-9).toInt().coerceAtLeast(1)
+        val dx = fx / n
+        val dy = fy / n
+        val mid = Point((safe.xMin + safe.xMax) / 2, (safe.yMin + safe.yMax) / 2)
+        return List(n) { Drag(Point(mid.x - dx / 2, mid.y - dy / 2), Point(mid.x + dx / 2, mid.y + dy / 2)) }
     }
 
     /** Do [drags] one after the other on [view] (from the view they were recorded from); how many moved it. */
