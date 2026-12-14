@@ -52,21 +52,30 @@ object AdEscape {
             MacroLog.e("force close failed: ADB not ready: the app isn't paired with Wireless debugging yet (System page, recording setup)", null)
             return false
         }
-        val why = AppAdb.connect(s)
-        if (why != null) {
-            MacroLog.e("force close failed: ADB not ready: $why", null)
-            return false
+        // a connection left over from earlier use can be dead ("Stream closed"): one fresh try
+        for (attempt in 0..1) {
+            val why = AppAdb.connect(s)
+            if (why != null) {
+                MacroLog.e("force close failed: ADB not ready: $why", null)
+                return false
+            }
+            try {
+                AppAdb.shell(s, "am force-stop $pkg")
+                ctx.wait(1.5)
+                val left = AppAdb.shell(s, "pidof $pkg").trim()
+                if (left.isEmpty()) MacroLog.i("the game is closed (am force-stop)")
+                else MacroLog.e("force close failed: the game is still running (process $left) after am force-stop", null)
+                return left.isEmpty()
+            } catch (e: Exception) {
+                if (attempt == 0) {
+                    MacroLog.i("force close: the ADB connection was dead (${e.javaClass.simpleName}); connecting again")
+                    AppAdb.reset()
+                    continue
+                }
+                MacroLog.e("force close failed: ADB command failed", e)
+                return false
+            }
         }
-        return try {
-            AppAdb.shell(s, "am force-stop $pkg")
-            ctx.wait(1.5)
-            val left = AppAdb.shell(s, "pidof $pkg").trim()
-            if (left.isEmpty()) MacroLog.i("the game is closed (am force-stop)")
-            else MacroLog.e("force close failed: the game is still running (process $left) after am force-stop", null)
-            left.isEmpty()
-        } catch (e: Exception) {
-            MacroLog.e("force close failed: ADB command failed", e)
-            false
-        }
+        return false
     }
 }
