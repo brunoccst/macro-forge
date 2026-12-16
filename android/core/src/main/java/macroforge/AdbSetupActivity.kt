@@ -61,12 +61,20 @@ class AdbSetupActivity : Activity() {
                         "3. Tap \"Show pairing notification\" below.\n" +
                         "4. In Wireless debugging, tap \"Pair device with pairing code\".\n" +
                         "5. Pull the notification down (the code dialog stays open), tap Enter code, type the 6 digits.\n\n" +
+                        "Tip: long-press the Wireless debugging tile in the quick settings panel to open its page directly.\n" +
+                        "The pairing shows as \"${GameProfile.current.appName}\". An older pairing under another name stays until you tap Forget there: forget it and pair again.\n\n" +
                         "After a restart or a Wi-Fi change, only step 2 is needed again. If Test the connection can't find it, " +
                         "type the port from Wireless debugging's \"IP address & Port\" (the number after the colon) below."
                 ))
                 addView(button("Show pairing notification") { showPairingNotification(this@AdbSetupActivity); status.text = "Now open Wireless debugging → Pair device with pairing code." })
-                addView(button("Open Developer options") {
-                    runCatching { startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)) }
+                addView(button("Open Wireless debugging") {
+                    // Developer options, scrolled to the Wireless debugging row and highlighting it (no public intent opens its page)
+                    runCatching {
+                        startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS).apply {
+                            putExtra(":settings:fragment_args_key", "toggle_adb_wireless")
+                            putExtra(":settings:show_fragment_args", Bundle().apply { putString(":settings:fragment_args_key", "toggle_adb_wireless") })
+                        })
+                    }
                 })
                 addView(text("\nOr in split screen with Settings: type the code (and the port shown under it in the code dialog) here."))
                 addView(code)

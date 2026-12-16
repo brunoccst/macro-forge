@@ -66,4 +66,11 @@ class GameProfileTest {
         assertTrue(GameProfile.parse("recording: {map_view_templates: [area_map_corner]}\n").recording.mapViewTemplates == listOf("area_map_corner"))
         assertTrue(GameProfile.parse("name: x\n").recording.mapViewTemplates.isEmpty())
     }
+
+    @Test fun pairingNameUsesNoBreakSpacesAndDefaultsToAppName() {
+        assertEquals("Starter\u00A0App", GameProfile.parse("app_name: Starter App\n").pairingName)
+        assertEquals("My\u00A0Pair", GameProfile.parse("app_name: Starter App\nadb_name: My  Pair\n").pairingName)
+        assertEquals("Starter-App", GameProfile.parse("adb_name: Starter-App\n").pairingName)
+        assertEquals("macroforge", GameProfile.parse("name: x\n").pairingName)
+    }
 }
