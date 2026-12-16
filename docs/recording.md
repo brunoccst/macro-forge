@@ -36,6 +36,11 @@ PC, no root.
 5. **Test the connection** shows the port and the touchscreen it found. If it can't find the
    port, type the one under **IP address & Port** (the number after the colon).
 
+The setup page's **Open Wireless debugging** button opens Developer options with the Wireless debugging row
+highlighted (long-pressing the Wireless debugging quick tile opens its page directly). The pairing shows under the
+app's name (`adb_name` in `game.yaml`, default `app_name`); a pairing made under an older name stays until you Forget
+it there and pair again.
+
 After a restart or a Wi-Fi change Android turns Wireless debugging off. The app says so (System →
 Setup → Recording, and when recording fails): turn it back on in Developer options; the pairing
 stays.

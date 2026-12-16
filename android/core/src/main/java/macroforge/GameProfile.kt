@@ -27,6 +27,8 @@ data class GameProfile(
     val plugin: String = "",
     /** The relay setup guide's web address, or "" for the repo's relay/README.md. */
     val relayGuide: String = "",
+    /** The name the phone's Wireless debugging list shows for this app's pairing, or "" for [appName]. */
+    val adbName: String = "",
     /** Words that mean an offer to pay: never tapped (lowercase). */
     val purchaseWords: List<String>,
     /** Words that mean premium currency: taps there need the user's OK (lowercase). */
@@ -132,10 +134,20 @@ data class GameProfile(
     /** Words that mean the game wants something bought: [purchaseWords] and [premiumWords]. */
     val buyWords: List<String> get() = purchaseWords + premiumWords
 
+    /** The device name the Wireless debugging pairing carries. */
+    val pairingName: String get() = adbDeviceName(adbName.ifBlank { appName })
+
     /** The repo's web address. */
     val repoUrl: String get() = "https://github.com/$repo"
 
     companion object {
+        /**
+         * [name] as the pairing's device name. Android shows only the text before the first plain space,
+         * so spaces become no-break spaces; characters other than letters, digits and `. _ -` are dropped.
+         */
+        fun adbDeviceName(name: String): String =
+            name.trim().replace(Regex("[ \\u00A0]+"), "\u00A0").replace(Regex("[^\\p{L}\\p{N}._\\u00A0-]"), "").ifEmpty { "macroforge" }
+
         /** The profile this app was built with. */
         val current: GameProfile by lazy { parse(BuildConfig.GAME_YAML) }
 
@@ -158,6 +170,7 @@ data class GameProfile(
                 repo = str(y["repo"]),
                 plugin = str(y["plugin"]),
                 relayGuide = str(y["relay_guide"]),
+                adbName = str(y["adb_name"]),
                 purchaseWords = list(safety["purchase_words"]).map { it.lowercase() },
                 premiumWords = list(safety["premium_words"]).map { it.lowercase() },
                 rewardWords = list(safety["reward_words"]).map { it.lowercase() },

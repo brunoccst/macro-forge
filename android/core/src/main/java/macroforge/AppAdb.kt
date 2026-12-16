@@ -74,7 +74,7 @@ object AppAdb {
 
         override fun getPrivateKey() = key
         override fun getCertificate() = cert
-        override fun getDeviceName() = GameProfile.current.appName
+        override fun getDeviceName() = GameProfile.current.pairingName
     }
 
     @Volatile private var manager: Manager? = null
