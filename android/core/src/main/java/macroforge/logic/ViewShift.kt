@@ -31,10 +31,43 @@ object ViewShift {
             Imgproc.createHanningWindow(win, a.size(), org.opencv.core.CvType.CV_32F)
             val resp = DoubleArray(1)
             val s = Imgproc.phaseCorrelate(a, b, win, resp)
-            if (resp[0] < MIN_RESPONSE) return null
-            var x = s.x / w; var y = s.y / h
+            var x: Double; var y: Double
+            if (resp[0] >= MIN_RESPONSE) {
+                x = s.x / w; y = s.y / h
+            } else {
+                // phase correlation lost a big pan over a repeating picture: find where a patch went instead
+                val m = byPatch(before, after, r, expected) ?: return null
+                x = m.x; y = m.y
+            }
             if (x * expected.x + y * expected.y < 0) { x = -x; y = -y }
             return Point(x, y)
         } finally { a.release(); b.release(); win.release() }
+    }
+
+    /** A patch match below this score is no measurement. */
+    private const val MIN_PATCH_SCORE = 0.7
+
+    /**
+     * Where the content of [before] went in [after], by finding a patch of [before] in [after]
+     * (normalised cross-correlation). The patch is cut from the side the content moves away from, so
+     * it is still on screen after a big pan; null when no patch matches well.
+     */
+    private fun byPatch(before: Mat, after: Mat, r: Rect, expected: Point): Point? {
+        val w = before.cols(); val h = before.rows()
+        val pw = r.width * 2 / 5; val ph = r.height * 2 / 5
+        if (pw < 16 || ph < 16) return null
+        // content follows the finger: it leaves the side opposite to the drag
+        val px = when { expected.x > 0.05 -> r.x; expected.x < -0.05 -> r.x + r.width - pw; else -> r.x + (r.width - pw) / 2 }
+        val py = when { expected.y > 0.05 -> r.y; expected.y < -0.05 -> r.y + r.height - ph; else -> r.y + (r.height - ph) / 2 }
+        val patch = Mat(before, Rect(px, py, pw, ph))
+        val res = Mat()
+        try {
+            Imgproc.matchTemplate(Mat(after, r), patch, res, Imgproc.TM_CCOEFF_NORMED)
+            val best = Core.minMaxLoc(res)
+            if (best.maxVal < MIN_PATCH_SCORE) return null
+            val x = (r.x + best.maxLoc.x - px) / w
+            val y = (r.y + best.maxLoc.y - py) / h
+            return Point(x, y)
+        } finally { res.release() }
     }
 }
