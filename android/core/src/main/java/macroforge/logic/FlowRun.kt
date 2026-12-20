@@ -216,10 +216,11 @@ class FlowRun(private val scenario: FlowScenario, private val plugin: GamePlugin
             "found" -> ctx.find(Expr.str(args[0])) != null
             "captured" -> ctx.vision.library.templates[Expr.str(args[0])]?.available == true
             "game_in_front" -> ctx.frame?.portraitAppInFront != true
-            // a commercial in front: the game's package, but an activity other than the game's own
+            // a commercial in front: the game's package, but an activity other than the game's own, or a portrait frame
             "ad_in_front" -> InputService.instance?.let { s ->
                 val game = Game.of(ctx)
-                s.foreground == game.packageName && s.foregroundActivity.let { a -> a != null && a != game.activity }
+                s.foreground == game.packageName &&
+                    (s.foregroundActivity.let { a -> a != null && a != game.activity } || ctx.frame?.portraitAppInFront == true)
             } ?: false
             // the game's own activity in front (no commercial, no other app), as last reported by Android
             "game_screen" -> InputService.instance?.let { s -> Game.of(ctx).let { g -> s.foreground == g.packageName && s.foregroundActivity == g.activity } } ?: false

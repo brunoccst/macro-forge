@@ -192,6 +192,11 @@ class InputService : AccessibilityService() {
 
     /** A stroke from (x1,y1) to (x2,y2) over [durationMs]; blocks until the gesture finishes. */
     fun stroke(x1: Float, y1: Float, x2: Float, y2: Float, durationMs: Long): Boolean {
+        // a point off the screen (e.g. a text that left the frame: -1) is skipped and logged, never a crash
+        if (x1 < 0f || y1 < 0f || x2 < 0f || y2 < 0f) {
+            MacroLog.e("tap skipped: the point (${x1.toInt()}, ${y1.toInt()}) is off the screen (the thing to tap is gone)", null)
+            return false
+        }
         val path = Path().apply {
             moveTo(x1, y1)
             if (x1 != x2 || y1 != y2) lineTo(x2, y2)
