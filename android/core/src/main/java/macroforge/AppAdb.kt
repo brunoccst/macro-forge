@@ -92,25 +92,6 @@ object AppAdb {
     /** Why ADB couldn't be reached in the current run (null: not tried or fine); reset when a macro starts. */
     @Volatile var notReady: String? = null
 
-    /**
-     * Turn Wireless debugging on by itself when it is off. Needs the one-time grant
-     * `adb shell pm grant <package> android.permission.WRITE_SECURE_SETTINGS`; without it nothing
-     * changes and the log says so. Waits a few seconds for the switch to take effect.
-     */
-    fun ensureWirelessDebugging(context: Context) {
-        if (wirelessDebuggingOn(context) != false) return
-        val ok = runCatching {
-            android.provider.Settings.Global.putInt(context.contentResolver, "adb_wifi_enabled", 1)
-        }.getOrDefault(false)
-        if (!ok) {
-            MacroLog.i("Wireless debugging is off and this app may not turn it on (WRITE_SECURE_SETTINGS not granted: see docs/recording.md)")
-            return
-        }
-        MacroLog.i("Wireless debugging was off: the app turned it on")
-        for (i in 0 until 20) { if (wirelessDebuggingOn(context) == true) break; Thread.sleep(250) }
-        Thread.sleep(1500)
-    }
-
     /** One line on where recording stands: not paired, Wireless debugging off, or ready. */
     fun status(context: Context): String = when {
         !paired(context) -> "Not paired yet: recording needs the one-time setup."

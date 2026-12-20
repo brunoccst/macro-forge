@@ -56,7 +56,6 @@ object AdEscape {
         }
         // a connection left over from earlier use can be dead ("Stream closed"): one fresh try
         for (attempt in 0..1) {
-            AppAdb.ensureWirelessDebugging(s)
             val why = AppAdb.connect(s)
             if (why != null) {
                 AppAdb.notReady = why
