@@ -2,6 +2,7 @@ package macroforge.logic
 
 import macroforge.Ocr
 import macroforge.Point
+import macroforge.RunTrail
 
 /**
  * A reusable sweep over a pannable map, so a macro can read every label of a map of any size.
@@ -55,7 +56,12 @@ object MapSweep {
         override fun read() = inner.read()
         override fun shift() = inner.shift()
         override fun drag(from: Point, to: Point): Boolean = inner.drag(from, to).also {
-            if (it) { drags += Drag(from, to); shifts += inner.shift() }
+            if (it) {
+                drags += Drag(from, to); shifts += inner.shift()
+                val m = shifts.last()
+                RunTrail.event("pan", mapOf("from" to listOf(from.x, from.y), "to" to listOf(to.x, to.y),
+                    "shift" to m?.let { s -> listOf("%.3f".format(s.x), "%.3f".format(s.y)) }))
+            }
         }
         /** The shortest drags with the same net effect as [drags] (see [shortPath]); null when a shift is missing. */
         fun short(safe: Safe = Safe()): List<Drag>? = shortPath(drags, shifts, safe)
