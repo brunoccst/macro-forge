@@ -4,7 +4,9 @@ A macro is a small YAML file that the app runs on the phone. This page covers ho
 one, the format, "How it works", inner macros' options and templates. A game app keeps its
 macros, their groups and its game notes in its own repository.
 
-## Where a macro lives
+## How to use
+
+### Where a macro lives
 
 - **Library macros** are `macros/<group>/<name>.yaml` in the game app's repository (`group:`
   must match the folder, and be one of game.yaml's `groups:`). The app's CI packs them with their
@@ -18,31 +20,9 @@ The easiest way to make one: in a Claude chat with the phone connector, ask for 
 macro that ..."). Claude looks at the screens, captures templates, writes the YAML, runs it and
 fixes it from the stop reason.
 
-## How the app runs a macro
+## Reference
 
-Each tick the runner (`Runner.kt`, steps in `logic/FlowRun.kt`):
-
-1. stops if ■ was pressed or a safety rule fired
-2. takes a screenshot
-3. finds the **first** screen in `screens:` whose `require` templates are all visible (and none
-   of its `reject` ones)
-4. runs that screen's `handlers:` actions, or `unknown:` if nothing matched
-
-Handlers do **one small step** and return. The next screenshot decides what happens next, which
-makes macros tolerant of missed taps, lag and popups. If the screen stays unrecognised for
-`unknown_timeout_s`, the run stops and says so: add a screen for that state, or raise the
-timeout.
-
-Every run also records **where its time goes**, with no extra log lines: each screen's handlers
-(`on <screen>`), each macro run inside it, each game step and `wait`. The Statistics page and the
-outcome message show the parts that took longest (see `docs/android-app.md`). Logic code can time
-its own parts with `ctx.timed("label") { ... }`.
-
-Positions are **fractions of the screen** (0..1), so a macro works on any resolution. Templates
-remember the resolution they were cut from and are rescaled by height (the game runs in
-landscape and its UI scales with the short side).
-
-## The format
+### The format
 
 ```yaml
 # Collect the shop's free daily gift.
@@ -123,7 +103,7 @@ one file per macro instead of one shared data file, and a draft saved through th
 with its own data at once. "How it works" only gets the
 step's argument, which is why the step names its macro.
 
-### Routines: macros one after another
+#### Routines: macros one after another
 
 A routine has `steps:` instead of screens and handlers. Each step is a macro that runs with its own
 saved options (and the routine's own settings for it). A step that fails doesn't stop the
@@ -172,7 +152,7 @@ help win). A picked step (`{option}`) that is `none` is still left out as before
 
 A safety stop or ■ still ends the whole routine at once.
 
-### "How it works": the steps in plain words
+#### "How it works": the steps in plain words
 
 The app's Macros page shows, under **How it works**, what a macro does step by step, with the
 options as set on that page (change an option and the steps change). Every library macro needs
@@ -195,7 +175,7 @@ how:
 Write what the user would see the macro do, in order, not the screen rules (those stay folded
 below the steps as "Screen by screen").
 
-### Inner macros' options come along by themselves
+#### Inner macros' options come along by themselves
 
 A macro takes over the options of every macro it runs, and keeps its own settings for them:
 never declare them again. They show in the app under a folded section per inner macro ("Battle
@@ -216,7 +196,7 @@ its own battle settings, and one routine can run a basic macro differently from 
 **Reuse first.** Before writing steps into a macro, ask whether that part could be a basic macro
 other macros run (`macros/basic/`): its options then reach every macro using it for free.
 
-## Run a part
+### Run a part
 
 A macro made of numbered parts (the maps of a dungeon, the worlds of a side dimension) can offer
 these options, read by `macroforge.logic.Parts` (`parse`, `startError`, `outcome`):
@@ -233,7 +213,7 @@ Rules for a macro that offers them:
 - With `to` given (or `repeat` over 1) the run stops on that part before taking its exit.
 - The outcome reads "part run: maps 2-2, pass 1/3, dry run". Part runs are left out of par times and the Statistics totals.
 
-## Templates and screens
+### Templates and screens
 
 A template is a small crop of the screen (a button label, an icon) that the app looks for with
 OpenCV. Through the connector, Claude captures one from the live screen with `save_template` (it
@@ -265,7 +245,42 @@ Tips for a good template:
 - Never commit full screenshots or crops that show account data (names, IDs, friend codes), and
   no game art beyond what a template needs.
 
-## Notes on the phone
+### Test hooks
+
+A param whose name starts with `test_` reaches the macro's logic (`ctx.params`) when whoever
+starts the run passes it (for example the connector's `start_macro`), although the macro doesn't
+declare it. Every other undeclared param is dropped. Use it for hooks that force a rare case so a
+live test can exercise it; never list such a param in a macro's options.
+
+## How it works
+
+### How the app runs a macro
+
+Each tick the runner (`Runner.kt`, steps in `logic/FlowRun.kt`):
+
+1. stops if ■ was pressed or a safety rule fired
+2. takes a screenshot
+3. finds the **first** screen in `screens:` whose `require` templates are all visible (and none
+   of its `reject` ones)
+4. runs that screen's `handlers:` actions, or `unknown:` if nothing matched
+
+Handlers do **one small step** and return. The next screenshot decides what happens next, which
+makes macros tolerant of missed taps, lag and popups. If the screen stays unrecognised for
+`unknown_timeout_s`, the run stops and says so: add a screen for that state, or raise the
+timeout.
+
+Every run also records **where its time goes**, with no extra log lines: each screen's handlers
+(`on <screen>`), each macro run inside it, each game step and `wait`. The Statistics page and the
+outcome message show the parts that took longest (see `docs/android-app.md`). Logic code can time
+its own parts with `ctx.timed("label") { ... }`.
+
+Positions are **fractions of the screen** (0..1), so a macro works on any resolution. Templates
+remember the resolution they were cut from and are rescaled by height (the game runs in
+landscape and its UI scales with the short side).
+
+## Limits
+
+### Notes on the phone
 
 - **Landscape games:** a pillar-boxed (portrait) capture means another app is in front; no tap
   goes out until the game is back.
@@ -283,10 +298,3 @@ Tips for a good template:
   `screen_text(y0, y1)` returns the OCR text in a band of the screen (`text_after(marker, y0, y1)` only what follows `marker`); `text_row_without(anchor,
   mark, y0, y1)` finds a list row still to do (the top-most line with `anchor` and no `mark`).
   Never put account data in a log line.
-
-## Test hooks
-
-A param whose name starts with `test_` reaches the macro's logic (`ctx.params`) when whoever
-starts the run passes it (for example the connector's `start_macro`), although the macro doesn't
-declare it. Every other undeclared param is dropped. Use it for hooks that force a rare case so a
-live test can exercise it; never list such a param in a macro's options.

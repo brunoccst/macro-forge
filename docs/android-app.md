@@ -12,7 +12,9 @@ The core runs a game's macros on the phone **by itself**: no PC, no ADB, no root
 - **Floating controls** over the game: the selected macro (tap it to pick another), start /
   pause / stop / restart, shown while screen capture is on.
 
-## Screens
+## How to use
+
+### Screens
 
 A sidebar (≡ at the top left) switches between four pages, all in `MainActivity.kt`:
 
@@ -53,40 +55,18 @@ From adb: `am start -n <application_id>/macroforge.MainActivity --es page macros
 `--es run <macro> --es params "name=value"` to start a macro; `adb logcat -s MacroForge` for
 the log.
 
-## The phone connector
+### Templates captured with Claude
 
-The **System → Claude** section turns the app into a remote MCP server that the user adds in
-claude.ai as a custom connector, so their own Claude chat (any plan, any Claude app) can see
-and control the game. A phone has no public address, so the app keeps a WebSocket open to the
-user's relay, a small Cloudflare Worker on their own account ([relay/README.md](../relay/README.md)).
+The connector's `save_template` saves a box of the current screen as a template in the app's
+storage, usable in macros by name: `found('my_button')`, `tap: my_button`.
 
-- `PhoneConnector.kt`: the socket (reconnects with backoff), turns itself off after 30 minutes
-  without tool calls, and maps the connector's tools (screenshot, zoom, tap, swipe, back, wait,
-  walk, read_text, find_template, list_templates, list_macros, read_macro, start_macro,
-  macro_status, stop_macro, save_template, save_macro, launch_game, floating_controls,
-  wake_screen, update_app, update_macros, delete_macro, stuck_screenshot) onto `PhoneTools`. tap
-  and swipe fold the floating buttons first when their window covers the point.
-- `StuckShots.kt`: when a macro gets stuck, fails with an error or makes a safety stop, the runner
-  saves the screen it stopped on (a 1024 px JPEG plus a note: macro, reason, step, last screen) in
-  the app's own storage, newest 20 kept. The outcome message names the file and `stuck_screenshot`
-  shows it to Claude, also for scheduled runs nobody watched. Never uploaded anywhere else.
-- `ScreenWake.kt`: turns the screen on and keeps it on while Claude or a macro drives the game.
-  An all-black capture is never taken for "the game isn't in front": screenshots say so, taps on
-  a black frame are refused, and a macro stops after 2 minutes of black.
-- `PhoneTools.kt`: the tools, behind the safety layer (`ClaudeSafety.kt`, enforced in code, not
-  just the prompt): taps only while the game is in front; every tap goes through
-  `Context.tap`'s purchase guard; screens offering a purchase are refused (a second attempt
-  turns the connector off); taps on sell/discard/release/exchange/... or on screens naming the
-  premium currency (game.yaml `safety`, except while a `reward_words` phrase shows it is a reward
-  being received) ask the user on the phone (`AskOverlay.kt`; after 45 s without an answer,
-  because connector tool calls time out at 60 s, the question moves to a notification). Macros run in the background
-  (`start_macro` / `macro_status`) for the same reason; library macro names can't be replaced.
-- `McpServer.kt`: the MCP JSON-RPC (initialize, ping, tools/list, tools/call), unit tested.
-- `ClaudePrompt.kt`: what Claude is told about the game (game.yaml `claude`).
-- Tokens: a phone token (app → relay) and a connector token (Claude → relay), 256-bit random,
-  stored encrypted with an Android Keystore AES key (`ClaudeSettings.kt`), never logged.
+### Recording a run
 
-## Updates and releases
+The camera button on the floating buttons (and the connector's `start_recording`) records a run the user plays by hand: touches through the app's own ADB, frames, banner text, map views. See `recording.md`. Code: `Recorder.kt`, `AppAdb.kt`, `TouchLog.kt`, `AdbSetupActivity.kt`, `RecordingActivity.kt`.
+
+## Reference
+
+### Updates and releases
 
 - **Dev builds** (`0.0.N-dev`): the game app's CI publishes every pushed branch's APK and logic
   pack as the pre-release `dev-<branch>` (notes carry `shell:` and `commit:`). A dev build
@@ -120,7 +100,7 @@ user's relay, a small Cloudflare Worker on their own account ([relay/README.md](
   an open pull request). Each file's header shows the calling job. Signing comes from
   the secrets `ANDROID_KEYSTORE_B64` (the .p12 key, base64) and `ANDROID_KEYSTORE_PASSWORD`.
 
-## The macro library
+### The macro library
 
 Macros are **not** in the APK: the game app's CI packs `macros/<group>/*.yaml` with templates,
 data and game.yaml on every push and publishes `macros.zip` as the pre-release
@@ -145,11 +125,44 @@ the macro of a broken file fails with an error that names the file. The pack too
 `--check-yaml` checks every YAML file of a repo in CI, so a broken file shouldn't merge or ship
 in the first place.
 
-## Templates captured with Claude
+## How it works
 
-The connector's `save_template` saves a box of the current screen as a template in the app's
-storage, usable in macros by name: `found('my_button')`, `tap: my_button`.
+### The phone connector
 
-## Recording a run
+The **System → Claude** section turns the app into a remote MCP server that the user adds in
+claude.ai as a custom connector, so their own Claude chat (any plan, any Claude app) can see
+and control the game. A phone has no public address, so the app keeps a WebSocket open to the
+user's relay, a small Cloudflare Worker on their own account ([relay/README.md](../relay/README.md)).
 
-The camera button on the floating buttons (and the connector's `start_recording`) records a run the user plays by hand: touches through the app's own ADB, frames, banner text, map views. See `recording.md`. Code: `Recorder.kt`, `AppAdb.kt`, `TouchLog.kt`, `AdbSetupActivity.kt`, `RecordingActivity.kt`.
+- `PhoneConnector.kt`: the socket (reconnects with backoff), turns itself off after 30 minutes
+  without tool calls, and maps the connector's tools (screenshot, zoom, tap, swipe, back, wait,
+  walk, read_text, find_template, list_templates, list_macros, read_macro, start_macro,
+  macro_status, stop_macro, save_template, save_macro, launch_game, floating_controls,
+  wake_screen, update_app, update_macros, delete_macro, stuck_screenshot) onto `PhoneTools`. tap
+  and swipe fold the floating buttons first when their window covers the point.
+- `StuckShots.kt`: when a macro gets stuck, fails with an error or makes a safety stop, the runner
+  saves the screen it stopped on (a 1024 px JPEG plus a note: macro, reason, step, last screen) in
+  the app's own storage, newest 20 kept. The outcome message names the file and `stuck_screenshot`
+  shows it to Claude, also for scheduled runs nobody watched. Never uploaded anywhere else.
+- `ScreenWake.kt`: turns the screen on and keeps it on while Claude or a macro drives the game.
+  An all-black capture is never taken for "the game isn't in front": screenshots say so, taps on
+  a black frame are refused, and a macro stops after 2 minutes of black.
+- `PhoneTools.kt`: the tools, behind the safety layer (`ClaudeSafety.kt`, enforced in code, not
+  just the prompt): taps only while the game is in front; every tap goes through
+  `Context.tap`'s purchase guard; screens offering a purchase are refused (a second attempt
+  turns the connector off); taps on sell/discard/release/exchange/... or on screens naming the
+  premium currency (game.yaml `safety`, except while a `reward_words` phrase shows it is a reward
+  being received) ask the user on the phone (`AskOverlay.kt`; after 45 s without an answer,
+  because connector tool calls time out at 60 s, the question moves to a notification). Macros run in the background
+  (`start_macro` / `macro_status`) for the same reason; library macro names can't be replaced.
+- `McpServer.kt`: the MCP JSON-RPC (initialize, ping, tools/list, tools/call), unit tested.
+- `ClaudePrompt.kt`: what Claude is told about the game (game.yaml `claude`).
+- Tokens: a phone token (app → relay) and a connector token (Claude → relay), 256-bit random,
+  stored encrypted with an Android Keystore AES key (`ClaudeSettings.kt`), never logged.
+
+## Limits
+
+- Every new screen capture needs the user's yes in Android's own question; see *Back on after a dev self-update* under Updates and releases.
+- Play Protect can block an unattended install. The app never taps *Install anyway* and doesn't retry that version.
+- Release builds don't load logic packs ([logic-pack.md](logic-pack.md)).
+- A connector tool call must finish within 60 s, so macros run in the background and a question to the user moves to a notification after 45 s.

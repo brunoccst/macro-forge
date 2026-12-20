@@ -11,27 +11,13 @@ test of an app change would stall at the first install. To avoid that, the app i
   `starter.logic`). Both are built into the APK as a fallback, and CI also ships them on their
   own as `logic.zip`.
 
-## How a build reaches the phone
+## How to use
 
-`android.yml` builds the APK and `logic.zip` (`gradle -p android logicPack`) from the same
-compile. It attaches both to the branch's `dev-<branch>` pre-release, and its notes carry
-`shell: <SHELL_ID>` and `commit: <sha>`.
+Nothing to do for logic-only changes: a dev build loads the new logic pack by itself. After a shell change the user installs the build through System → Updates → *Build to follow*.
 
-A dev build checks its branch every 3 minutes while the connector is on and idle. Claude's
-`update_app` tool and System → Updates check it on demand.
+## Reference
 
-- **Same shell** (the notes' `shell` equals the installed app's `BuildConfig.SHELL_ID`): the app
-  downloads `logic.zip` and loads it with a class loader that takes the `logic` package from the
-  pack and everything else from the app. There is no install, no restart and no Play Protect
-  prompt, and the next macro run uses the new logic. A macro that is already running keeps the
-  logic it started with.
-- **Shell changed:** the APK has to be installed as before, which needs the user's approval
-  while Play Protect blocks it. A pack built for another shell is never loaded.
-
-`SHELL_ID` is a hash of every shell file, plus the Gradle build files and game.yaml. Any change to them, even
-a comment, means a new install.
-
-## Rules for code
+### Rules for code
 
 - **Overnight or unattended tests:** keep the change inside the two `logic` packages. If the shell must change,
   batch those changes and ask the user for one install.
@@ -62,3 +48,31 @@ a comment, means a new install.
   it stops with a clear reason; the next run uses the built-in logic. The broken pack's commit is
   remembered and not loaded again; a newer pack is. Ordinary exceptions of a macro's steps only
   fail that run.
+
+## How it works
+
+### How a build reaches the phone
+
+`android.yml` builds the APK and `logic.zip` (`gradle -p android logicPack`) from the same
+compile. It attaches both to the branch's `dev-<branch>` pre-release, and its notes carry
+`shell: <SHELL_ID>` and `commit: <sha>`.
+
+A dev build checks its branch every 3 minutes while the connector is on and idle. Claude's
+`update_app` tool and System → Updates check it on demand.
+
+- **Same shell** (the notes' `shell` equals the installed app's `BuildConfig.SHELL_ID`): the app
+  downloads `logic.zip` and loads it with a class loader that takes the `logic` package from the
+  pack and everything else from the app. There is no install, no restart and no Play Protect
+  prompt, and the next macro run uses the new logic. A macro that is already running keeps the
+  logic it started with.
+- **Shell changed:** the APK has to be installed as before, which needs the user's approval
+  while Play Protect blocks it. A pack built for another shell is never loaded.
+
+`SHELL_ID` is a hash of every shell file, plus the Gradle build files and game.yaml. Any change to them, even
+a comment, means a new install.
+
+## Limits
+
+- A change to the shell (any shell file, the Gradle build files or game.yaml, even a comment) needs a new install.
+- A pack built for another shell is never loaded.
+- A macro that is already running keeps the logic it started with.

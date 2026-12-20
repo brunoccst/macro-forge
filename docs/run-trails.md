@@ -5,7 +5,23 @@ Every macro run keeps a **trail**: a lasting record of the steps it took, saved 
 Statistics page one summary per run; a trail keeps the path itself, so a failure or a fallback can be
 diagnosed days later and fixed routes can be built from real runs.
 
-## What is in a trail
+## How to use
+
+### Reading trails
+
+Connector tools:
+
+- `list_trails(macro, limit)`: the kept trails, newest first.
+- `read_trail(run, kinds, find, from, limit)`: one run, paged and filtered.
+- `list_fallbacks(macro)`: the open fallbacks of the kept trails, grouped by macro and `key`, most
+  often first; a fallback leaves the list when a later run wrote `fixed` for its key.
+
+`python tools/macroforge_trail.py summary|fallbacks|compare` reads a trail file saved from
+`read_trail` (or pulled from the phone). Never commit a trail: it holds the user's positions and log.
+
+## Reference
+
+### What is in a trail
 
 One file per run, `<start>-<macro>.jsonl.gz`: one JSON line per event, `t` = ms since the run
 started, `k` = the kind. While the run goes the file is plain (a crash loses nothing); when it ends it
@@ -24,7 +40,7 @@ The core writes these for every macro (no game code needed):
 
 A game adds its own kinds with `ctx.trail(kind, fields)` (positions, map reads, legs, pickups).
 
-## Fallbacks
+### Fallbacks
 
 `ctx.fallback(what, fields, key)` marks a **fallback**: the macro used discovery where a fixed path
 or stored spot should have worked. It logs "FALLBACK (discovery): ...", adds a line to the run's
@@ -32,19 +48,13 @@ outcome ("saved for fixing"), and writes a `fallback` event. `fields` say what w
 was found, so the stored spot can be fixed afterwards. `ctx.fixed(key)` writes a `fixed` event: the
 fixed path for that `key` worked this time.
 
-## Keeping it small
+## How it works
+
+The runner writes a trail for every macro run, and a game adds its own kinds with `ctx.trail`. See *What is in a trail* under Reference for the file format and when it is gzipped.
+
+## Limits
+
+### Keeping it small
 
 Trails older than 90 days go, then the oldest ones until the rest fit 100 MB (`RunTrail.MAX_DAYS`,
 `RunTrail.MAX_BYTES`). One run keeps at most 400,000 events. A write that fails never stops a run.
-
-## Reading trails
-
-Connector tools:
-
-- `list_trails(macro, limit)`: the kept trails, newest first.
-- `read_trail(run, kinds, find, from, limit)`: one run, paged and filtered.
-- `list_fallbacks(macro)`: the open fallbacks of the kept trails, grouped by macro and `key`, most
-  often first; a fallback leaves the list when a later run wrote `fixed` for its key.
-
-`python tools/macroforge_trail.py summary|fallbacks|compare` reads a trail file saved from
-`read_trail` (or pulled from the phone). Never commit a trail: it holds the user's positions and log.

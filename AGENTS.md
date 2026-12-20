@@ -60,6 +60,7 @@ Run these from the repository root.
 | `docs/game-profile.md` | The `game.yaml` fields |
 | `docs/android-app.md` | The Android app |
 | `.github/workflows/` | CI, and reusable workflows game apps call (`app-build.yml`, `app-release.yml`, `macro-pack.yml`, `release-cleanup.yml`) |
+| `docs/templates/feature.md` | The template every feature doc follows (rule 5.5) |
 | `.claude/skills/<name>/SKILL.md` | Step-by-step procedures (section 7) |
 
 ## 4. Which repository a change belongs in
@@ -114,6 +115,17 @@ A broken macro, template, data file or logic pack MUST fail on its own and be re
 stops the other macros from loading. Keep this true when you change loading code, and keep the
 CI step that checks every YAML file.
 
+### 5.5 Docs follow the template
+
+- Every feature doc (each `docs/*.md` and `relay/README.md`) follows `docs/templates/feature.md`: one
+  H1, an opening paragraph that says what it covers and when to read it, then these H2 sections in
+  this order: `How to use`, `Reference`, `How it works`, `Limits`, and optionally `History` last.
+- A new feature doc is created by copying the template. A section with nothing to say says so in one
+  line; never delete the heading.
+- Dated notes (YYYY-MM-DD) go in `History`, newest first; trim a note once it is superseded.
+- Use relative links, write "the user", and put no images in docs.
+- `python -m pytest -q tools/tests` checks the headings.
+
 ## 6. How a change reaches the phone
 
 - Macros, templates and data reach the phone with **no install**: the game app's CI packs them
@@ -153,5 +165,5 @@ other agent MUST open the matching `SKILL.md` and follow its steps in order.
 - [ ] No real game names, personal names, screenshots, secrets or game art in the diff (5.1, 5.2).
 - [ ] The purchase guard is untouched or stricter (5.3).
 - [ ] A broken file still fails on its own (5.4).
-- [ ] Docs in `docs/` match the change (macro format, profile fields, app behaviour).
+- [ ] Docs in `docs/` match the change (macro format, profile fields, app behaviour) and follow the template (5.5).
 - [ ] If you learned a new lasting rule from the user, you added it to this file.
