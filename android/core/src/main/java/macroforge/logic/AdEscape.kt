@@ -50,6 +50,8 @@ object AdEscape {
         // ADB failed earlier in this run: don't search for it again
         AppAdb.notReady?.let { MacroLog.e("force close skipped: ADB not ready earlier in this run ($it)", null); return false }
         MacroLog.i("force-closing the game with ADB (a commercial won't close)")
+        // a picture of what made the close necessary, with the screen's text, before it is gone
+        runCatching { ctx.saveScreenShot("force-closing the game: the screen before the close") }
         if (!AppAdb.paired(s)) {
             MacroLog.e("force close failed: ADB not ready: the app isn't paired with Wireless debugging yet (System page, recording setup)", null)
             return false

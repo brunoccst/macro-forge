@@ -180,6 +180,18 @@ class InputService : AccessibilityService() {
         return foreground
     }
 
+    /**
+     * Package of the app window that has the focus right now, this app's own window included
+     * (overlays like System UI are skipped); null when Android doesn't say. Unlike [foreground] it
+     * sees this app's own Home coming to the front, e.g. after the game was force-closed.
+     */
+    fun frontPackage(): String? = runCatching {
+        windows.filter { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION && (it.isFocused || it.isActive) }
+            .sortedByDescending { it.isFocused }
+            .mapNotNull { it.root?.packageName?.toString() }
+            .firstOrNull { it !in OVERLAYS }
+    }.getOrNull()
+
     /** Launch (or bring to the front) an app. A bound accessibility service may start activities from the background. */
     fun launchApp(pkg: String): Boolean {
         val intent = packageManager.getLaunchIntentForPackage(pkg)
