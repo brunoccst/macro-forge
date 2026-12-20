@@ -613,6 +613,9 @@ object Runner {
             /** The routine this run is a step of, if any. */
             routine: String? = null): String {
         if (!running.compareAndSet(false, true)) return "a macro is already running"
+        // the floating buttons fold at once, so they never cover a tap target while the macro starts
+        InputService.instance?.controls(fold = true)
+        macroforge.logic.AdEscape.adbNotReady = null
         val startedAt = System.currentTimeMillis()
         RunStats.init(app)
         RunTrail.init(app.filesDir)

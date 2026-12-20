@@ -28,7 +28,7 @@ A sidebar (≡ at the top left) switches between four pages, all in `MainActivit
   or renamed with **Rename this recording** on its page (both ask first). Each
   macro has a switch to choose whether you use it. Tap a macro for "How it works" (with the
   macros it runs opened up, `MacroSteps.kt`), its options and **Select this macro**: the
-  floating buttons start, pause and stop it. Options are kept per macro (`MacroParams`) and save
+  floating buttons start, pause and stop it. The buttons fold when a macro starts. A tap whose point is off the screen (a negative coordinate) is skipped and logged, never a crash. Options are kept per macro (`MacroParams`) and save
   as soon as they change; only the changed ones are saved, so the rest keep following their
   defaults, the inner macro they come from and the global parameters (Select only makes the
   macro the one the floating ▶ starts).
