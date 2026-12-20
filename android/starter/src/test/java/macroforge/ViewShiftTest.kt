@@ -43,10 +43,10 @@ class ViewShiftTest {
     }
 
     @Test fun measuresAPanTheEdgeCutShort() {
-        // the finger dragged 0.5 (80 px) but the content only moved 0.2 (32 px)
-        val got = ViewShift.measure(view(100, 100), view(68, 100), safe, Point(0.5, 0.0), Brute(3))
+        // the finger dragged 0.5 (80 px) but the content only moved 0.25 (40 px, half of it)
+        val got = ViewShift.measure(view(100, 100), view(60, 100), safe, Point(0.5, 0.0), Brute(3))
         assertNotNull(got)
-        assertEquals(0.2, got!!.x, 0.01)
+        assertEquals(0.25, got!!.x, 0.01)
     }
 
     @Test fun measuresDiagonalAndVerticalPans() {
