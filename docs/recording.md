@@ -4,24 +4,9 @@ Instead of working a route out tap by tap, the user plays it once by hand while 
 it. An agent then reads the recording through the phone connector and turns it into a fixed
 macro or route (the game app's own converter does that; macro-forge only records and splits).
 
-## What is recorded
+## How to use
 
-- **Touches**: every tap, hold and swipe, with the finger's own path and timing (taps, long
-  holds, and swipes that turn without lifting). The game gets every touch as usual.
-- **Frames**: a screenshot of the game every `recording.frame_ms` (default 500 ms).
-- **Text lines**: the text on each frame is read (OCR); lines that match a pattern from
-  `recording.text` (default: obtained, received, acquired) are kept with the time they showed.
-  Games use it for the banner that shows an item was picked up.
-- **Map views**: frames whose text matches `recording.map_views` (default: area map, world map),
-  or that show one of the templates in `recording.map_view_templates` (for a map that shows no
-  words, only a mark: capture a small crop of the mark), are listed as map views: the area map the
-  player opened, to check positions against.
-
-Everything stays **on the phone** (the app's external files folder, `recordings/<name>/`). The frames
-are screenshots of an account: never commit them. An agent gets the moves, lines and map views as
-JSON with `read_recording`, and single frames as pictures when it asks for them.
-
-## One-time setup: pair the app with Wireless debugging
+### One-time setup: pair the app with Wireless debugging
 
 Android doesn't let an app see touches meant for another app. ADB's shell can read the
 touchscreen (`getevent`) without getting in the way, so the app has its own ADB client
@@ -50,7 +35,7 @@ When a macro needs ADB (force close of a commercial) and Wireless debugging is o
 reached once in a run, later force closes in the same run skip the search and log "ADB not ready earlier in
 this run".
 
-## Recording
+### Recording
 
 - On the phone: tap the **camera button** on the floating buttons, play, tap the same button again (now showing a stop square), name it.
 - From the connector: `start_recording`, the user plays, `stop_recording` with a name. While a
@@ -58,48 +43,7 @@ this run".
 - Then `list_recordings`, `read_recording` (JSON; `frame_ms` or `map_view` for a picture) and
   `delete_recording`.
 
-## From recording to steps
-
-`tools/macroforge_recording.py` splits the JSON into taps, long presses, holds ("walks"),
-flicks and swipes that turn without lifting (notation in the file's docstring):
-
-```
-python tools/macroforge_recording.py summary recording.json
-python tools/macroforge_recording.py steps recording.json --timeline
-```
-
-### Legs and compare
-
-`legs` cuts the run into stretches that each end at a tap with a label or at a banner line, with
-the time of each. A stretch shorter than `--min-leg` seconds (default 2) folds into the next, so
-a tap and the banner it brings make one leg.
-
-```
-python tools/macroforge_recording.py legs recording.json
-python tools/macroforge_recording.py compare recording.json run.json --map names.json
-```
-
-`compare` puts the legs beside a macro run: `run.json` is the run's timed parts (the `times` of a
-run report, `{"path": [ms, n]}`), `names.json` maps a regular expression for a leg's name to the
-last name of a timed part (`{"shop|exchange": "shop"}`; the game side keeps this file). Legs that
-map to the same part add up; an inner part is not counted twice. The table lists manual time,
-macro time and the ratio, the biggest loss first, and the legs no name matched.
-
-## Par times
-
-A timed part can carry a par, the time one run of it should take: `ctx.timed("map 2", parMs = n) { ... }`
-(logic code) or `Timings.timed(label, parMs, block)`. The par is saved with the run. The run's
-outcome adds an "Over par:" line naming the parts whose run took more than 1.5 times their par
-(with by how much), and Statistics lists them under "Parts over their par". Game apps take the
-pars from their recordings.
-
-The procedure is `.claude/skills/record-run/SKILL.md`.
-
-## Game profile
-
-`recording:` in `game.yaml` (see `game-profile.md`). Without it the defaults above apply.
-
-## Replaying a recording
+### Replaying a recording
 
 A saved recording also shows in the app's **My macros** tab as a "Recorded run" (the macro
 `replay-<recording>`), and the connector starts it like any macro. It runs the generic `replay: <recording>`
@@ -118,3 +62,73 @@ step (`logic/Replay.kt`, part of the logic pack):
 - Option **Repeat** plays the run N times in a row.
 - Every tap goes through the purchase guard, and the run stops if the shop or a purchase popup is on screen.
 - A move made with more than one finger is played with one.
+
+## Reference
+
+### What is recorded
+
+- **Touches**: every tap, hold and swipe, with the finger's own path and timing (taps, long
+  holds, and swipes that turn without lifting). The game gets every touch as usual.
+- **Frames**: a screenshot of the game every `recording.frame_ms` (default 500 ms).
+- **Text lines**: the text on each frame is read (OCR); lines that match a pattern from
+  `recording.text` (default: obtained, received, acquired) are kept with the time they showed.
+  Games use it for the banner that shows an item was picked up.
+- **Map views**: frames whose text matches `recording.map_views` (default: area map, world map),
+  or that show one of the templates in `recording.map_view_templates` (for a map that shows no
+  words, only a mark: capture a small crop of the mark), are listed as map views: the area map the
+  player opened, to check positions against.
+
+Everything stays **on the phone** (the app's external files folder, `recordings/<name>/`). The frames
+are screenshots of an account: never commit them. An agent gets the moves, lines and map views as
+JSON with `read_recording`, and single frames as pictures when it asks for them.
+
+### From recording to steps
+
+`tools/macroforge_recording.py` splits the JSON into taps, long presses, holds ("walks"),
+flicks and swipes that turn without lifting (notation in the file's docstring):
+
+```
+python tools/macroforge_recording.py summary recording.json
+python tools/macroforge_recording.py steps recording.json --timeline
+```
+
+#### Legs and compare
+
+`legs` cuts the run into stretches that each end at a tap with a label or at a banner line, with
+the time of each. A stretch shorter than `--min-leg` seconds (default 2) folds into the next, so
+a tap and the banner it brings make one leg.
+
+```
+python tools/macroforge_recording.py legs recording.json
+python tools/macroforge_recording.py compare recording.json run.json --map names.json
+```
+
+`compare` puts the legs beside a macro run: `run.json` is the run's timed parts (the `times` of a
+run report, `{"path": [ms, n]}`), `names.json` maps a regular expression for a leg's name to the
+last name of a timed part (`{"shop|exchange": "shop"}`; the game side keeps this file). Legs that
+map to the same part add up; an inner part is not counted twice. The table lists manual time,
+macro time and the ratio, the biggest loss first, and the legs no name matched.
+
+### Par times
+
+A timed part can carry a par, the time one run of it should take: `ctx.timed("map 2", parMs = n) { ... }`
+(logic code) or `Timings.timed(label, parMs, block)`. The par is saved with the run. The run's
+outcome adds an "Over par:" line naming the parts whose run took more than 1.5 times their par
+(with by how much), and Statistics lists them under "Parts over their par". Game apps take the
+pars from their recordings.
+
+The procedure is `.claude/skills/record-run/SKILL.md`.
+
+### Game profile
+
+`recording:` in `game.yaml` (see `game-profile.md`). Without it the defaults above apply.
+
+## How it works
+
+The app has its own ADB client (libadb-android) paired with Android's Wireless debugging, reads the touchscreen with `getevent` and takes a screenshot every `recording.frame_ms`. Replaying plays the recorded strokes through the accessibility service (`logic/Replay.kt`). The one-time setup under How to use explains the pairing.
+
+## Limits
+
+- Everything stays on the phone (`recordings/<name>/`). The frames are screenshots of an account: never commit them.
+- While a recording runs, the connector's tap and swipe tools are refused.
+- A replayed move made with more than one finger is played with one.

@@ -3,6 +3,14 @@
 `game.yaml` says which game an app plays (the starter's is `starter/game.yaml`). The core asks
 the profile instead of naming a game, so the same code serves any game with its own profile.
 
+## How to use
+
+Edit `game.yaml` in the game app's repository. The user never edits it. A new field needs a default so older `game.yaml` files keep working.
+
+## Reference
+
+### Main keys
+
 | Key | What it is |
 |---|---|
 | `name` | The game's name |
@@ -18,18 +26,7 @@ the profile instead of naming a game, so the same code serves any game with its 
 | `plugin_steps` | The plugin's steps that describe themselves in the app's "How it works": a macro using one needs no `how:` list (checked by `tools/macroforge_pack.py`) |
 | `pack.common`, `pack.folders` | Where the macro pack takes its templates from: the shared folder (default `templates/common`) and the folder of template folders (default `folders`, each `<name>/templates/` plus its `.yaml` data) |
 
-## How it reaches the phone
-
-The build bakes `game.yaml` into the app (`BuildConfig.GAME_YAML`, read by `GameProfile.kt`)
-and puts its `package` in the manifest (`${gamePackage}`, so the app may see and open the game).
-The app's own code asks `GameProfile.current`. The file is part of the app's fingerprint
-(`SHELL_ID`), so changing it means a new app build.
-
-The app's macro pack can carry a copy too. The logic pack reads it through
-`macroforge/logic/Game.kt` (`Game.of(ctx)`), so a fix to, say, the safety words reaches the logic with the
-next macro pack. Without a pack copy the logic uses the app's own.
-
-## Other keys
+### Other keys
 
 | Key | What it is |
 |---|---|
@@ -44,7 +41,7 @@ next macro pack. Without a pack copy the logic uses the app's own.
 | `relay_guide` | The web address of the relay setup guide the app links to (default: the repo's `relay/README.md`) |
 | `claude` | What Claude is told about the game: extra how-to lines, premium-currency examples, the example macro, a reward text example, extra macro-format lines |
 
-## Global parameters
+### Global parameters
 
 `globals:` lists options many macros share, set once on System → Settings → Global parameters
 (`Globals.kt`) instead of on one macro the others copy, for example the team to use or a skill
@@ -61,7 +58,7 @@ globals:
   team: {default: current, choices: [current, 1, 2, 3], help: "the team to use"}
 ```
 
-## Run reports
+### Run reports
 
 Macros write one report per round to `files/runs.log` . The
 outcome card and the Statistics page show them by `reports:`: its `title` names the Statistics
@@ -70,12 +67,20 @@ and its `total` counts the reports with it on; a number shows `show` with `{valu
 adds up (`of:` gives "x of y"); a text's total counts each value (`{Value}`). `card:` also puts the
 total on the outcome card, and `duration: true` shows seconds as a time.
 
-## Rules for code
+## How it works
 
-- App code never names the game: use `GameProfile.current`. Logic code uses `Game.of(ctx)`.
-- A new game-specific value goes in `game.yaml` and in `GameProfile`.
+### How it reaches the phone
 
-## The game plugin
+The build bakes `game.yaml` into the app (`BuildConfig.GAME_YAML`, read by `GameProfile.kt`)
+and puts its `package` in the manifest (`${gamePackage}`, so the app may see and open the game).
+The app's own code asks `GameProfile.current`. The file is part of the app's fingerprint
+(`SHELL_ID`), so changing it means a new app build.
+
+The app's macro pack can carry a copy too. The logic pack reads it through
+`macroforge/logic/Game.kt` (`Game.of(ctx)`), so a fix to, say, the safety words reaches the logic with the
+next macro pack. Without a pack copy the logic uses the app's own.
+
+### The game plugin
 
 The profile holds values; the game's own *code* sits behind `macroforge/logic/GamePlugin.kt`. The generic
 steps (`FlowRun.STEPS`: tap, walk, run, leave_ad, ...) know nothing about the game, and
@@ -84,3 +89,13 @@ steps (`FlowRun.STEPS`: tap, walk, run, leave_ad, ...) know nothing about the ga
 (`stepUses`, so outer macros still take over those macros' options), their "How it works" words
 (`explain`) and a fresh `Run` per macro run for its state. A game with only YAML macros uses
 `GamePlugin.None`.
+
+### Rules for code
+
+- App code never names the game: use `GameProfile.current`. Logic code uses `Game.of(ctx)`.
+- A new game-specific value goes in `game.yaml` and in `GameProfile`.
+
+## Limits
+
+- Changing `game.yaml` means a new app build, because the file is part of the app's fingerprint (`SHELL_ID`). The macro pack's copy updates the logic's values with no install.
+- Changing `application_id` makes a new app: the old one is not updated.

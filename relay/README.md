@@ -13,7 +13,9 @@ request contents (screenshots go straight through).
 Claude (Anthropic cloud) --HTTPS /mcp/<connector token>--> this Worker <--WebSocket /phone-- macro app
 ```
 
-## Set it up (once, about 10 minutes, all from the phone's browser)
+## How to use
+
+### Set it up (once, about 10 minutes, all from the phone's browser)
 
 1. **Tokens.** In the macro app open **System → Claude** and tap **Make new tokens**.
 2. **Deploy.** Open `https://deploy.workers.cloudflare.com/?url=` followed by the address of this
@@ -47,19 +49,9 @@ Claude (Anthropic cloud) --HTTPS /mcp/<connector token>--> this Worker <--WebSoc
    screenshot of my phone and open the menu". Turn on the connector in the chat's tools
    menu if Claude doesn't see it.
 
-## Safety
+## Reference
 
-- Both tokens are 256-bit random secrets made on the phone. The Worker answers only
-  requests that carry them (compared in constant time). Keep the connector address private:
-  it contains the connector token.
-- New tokens: tap **Make new tokens** in the app, then replace both secrets in the Worker and
-  the address in claude.ai. The old ones stop working.
-- The app's own rules still apply to every tap: only inside the game, never on a purchase
-  screen, Allow/Deny on the phone before risky taps. The connector turns itself off after
-  30 minutes without use (unless "Stay on until I turn it off" is on), and the floating ■ stops
-  what Claude is doing.
-
-## Develop
+### Develop
 
 ```
 npm test                 # routing, auth and request pairing, with a fake phone (no dependencies)
@@ -72,3 +64,21 @@ Endpoints: `POST /mcp/<token>` or `POST /mcp` with `Authorization: Bearer <token
 `GET /phone` (WebSocket, `Authorization: Bearer <phone token>`). Messages to the phone are
 `{"id": "...", "body": "<JSON-RPC request>"}`; the phone answers `{"id": "...", "body": "<JSON-RPC response>" | null}`.
 Durable Objects on the free plan need the SQLite storage backend, hence `new_sqlite_classes`.
+
+## How it works
+
+The diagram above is the whole flow: the app keeps a WebSocket open to the Worker, which pairs each request from Claude with the phone's answer. It stores nothing and logs no request contents.
+
+## Limits
+
+### Safety
+
+- Both tokens are 256-bit random secrets made on the phone. The Worker answers only
+  requests that carry them (compared in constant time). Keep the connector address private:
+  it contains the connector token.
+- New tokens: tap **Make new tokens** in the app, then replace both secrets in the Worker and
+  the address in claude.ai. The old ones stop working.
+- The app's own rules still apply to every tap: only inside the game, never on a purchase
+  screen, Allow/Deny on the phone before risky taps. The connector turns itself off after
+  30 minutes without use (unless "Stay on until I turn it off" is on), and the floating ■ stops
+  what Claude is doing.
