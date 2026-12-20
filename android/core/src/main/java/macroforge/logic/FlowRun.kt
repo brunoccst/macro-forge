@@ -65,17 +65,19 @@ class FlowRun(private val scenario: FlowScenario, private val plugin: GamePlugin
         if (a.keys.none { it in BOOKKEEPING }) textOf = null
         when {
             "if" in a -> runActions(ctx, list(if (truthy(ctx, a["if"])) a["then"] else a["else"]))
-            "tap" in a -> when (val t = a["tap"]) {
+            "tap" in a -> { requireGameInFront(ctx); when (val t = a["tap"]) {
                 is String -> ctx.tap(t)
                 else -> ctx.tap(point(ctx, t))
-            }
-            "tap_exact" in a -> ctx.tapExact(point(ctx, a["tap_exact"]))
+            } }
+            "tap_exact" in a -> { requireGameInFront(ctx); ctx.tapExact(point(ctx, a["tap_exact"])) }
             "drag" in a -> {
+                requireGameInFront(ctx)
                 val m = map(a["drag"])
                 ctx.drag(point(ctx, m["from"]), point(ctx, m["to"]), num(ctx, m["ms"] ?: 300).toLong())
             }
             "walk" in a -> {
                 // walking is a virtual stick: press mid-screen and slide toward the direction
+                requireGameInFront(ctx)
                 val m = map(a["walk"])
                 val d = value(ctx, m["dir"])
                 val (dx, dy) = when (Expr.str(d)) { "up" -> 0.0 to -0.08; "down" -> 0.0 to 0.08; else -> 0.06 * Expr.num(d) to 0.0 }
@@ -202,6 +204,18 @@ class FlowRun(private val scenario: FlowScenario, private val plugin: GamePlugin
         return now - stillSince
     }
 
+    private fun frontIsGame(game: String) = InputService.instance?.frontPackage().let { it == null || it == game }
+
+    private fun gameInFront(ctx: Context) = ctx.frame?.portraitAppInFront != true && frontIsGame(Game.of(ctx).packageName)
+
+    /** No tap, drag or walk goes out while another app (or this app's own screen) is in front. */
+    private fun requireGameInFront(ctx: Context) {
+        if (!gameInFront(ctx)) {
+            MacroLog.e("the game isn't in front (${InputService.instance?.frontPackage()}): no tap made", null)
+            throw StopScenario("the game isn't in front: no tap made")
+        }
+    }
+
     // --- values --------------------------------------------------------------------
     private fun env(ctx: Context): Expr.Env {
         val macro = name
@@ -215,11 +229,12 @@ class FlowRun(private val scenario: FlowScenario, private val plugin: GamePlugin
         override fun call(name: String, args: List<Any?>): Any? = when (name) {
             "found" -> ctx.find(Expr.str(args[0])) != null
             "captured" -> ctx.vision.library.templates[Expr.str(args[0])]?.available == true
-            "game_in_front" -> ctx.frame?.portraitAppInFront != true
+            // the game's window has the focus (this app's own window or another app in front: no) and no portrait frame
+            "game_in_front" -> gameInFront(ctx)
             // a commercial in front: the game's package, but an activity other than the game's own, or a portrait frame
             "ad_in_front" -> InputService.instance?.let { s ->
                 val game = Game.of(ctx)
-                s.foreground == game.packageName &&
+                s.foreground == game.packageName && frontIsGame(game.packageName) &&
                     (s.foregroundActivity.let { a -> a != null && a != game.activity } || ctx.frame?.portraitAppInFront == true)
             } ?: false
             // the game's own activity in front (no commercial, no other app), as last reported by Android

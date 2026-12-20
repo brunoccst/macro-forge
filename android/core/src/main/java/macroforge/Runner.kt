@@ -329,6 +329,15 @@ class Context(
 
     fun back() { RunTrail.event("back"); input.back() }
 
+    /** Saves the screen now (picture and its text) as a [StuckShots] shot for a reason; set by [Runner.run]. */
+    var screenShotSaver: ((String, String) -> Unit)? = null
+
+    /** Save the screen now, with its text, e.g. before the game is force-closed. */
+    fun saveScreenShot(reason: String) {
+        val text = runCatching { readText().joinToString(" ") { it.text }.take(300) }.getOrDefault("")
+        screenShotSaver?.invoke(reason, text)
+    }
+
     /** Tap exactly at [p] (no jitter): for moving targets aimed at precisely. */
     fun tapExact(p: Point) {
         beforeInput()
@@ -635,6 +644,7 @@ object Runner {
         val params = resolve(scenario, given)
         val ctx = Context(capture, files, Vision(library(scenario, files, userTemplates)), params, stopRequested)
         ctx.store = MacroStore.of(scenario.name)
+        ctx.screenShotSaver = { why, text -> saveStuckShot(capture, app, scenario.name, why, MacroLog.status.ifEmpty { null }, text.ifEmpty { lastScreen }) }
         ctx.debugDir = java.io.File(app.filesDir, "debug").apply { mkdirs() }
         ctx.userTemplates = userTemplates
         ctx.findMacro = { n -> runCatching { Scenarios.get(app, n) }.getOrNull() }

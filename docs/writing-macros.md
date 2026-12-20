@@ -65,7 +65,7 @@ Actions (one key each):
 | `walk: {dir: expr, ms: expr}` | walk (-1 left, 1 right, `up`, `down`) |
 | `back: true`, `wait: s`, `launch: package` | |
 | `home: true`, `leave_ad: true` | Android Home; leave a commercial that won't close (no X, Back ignored): the game's own screen (CLEAR_TOP), which closes the commercial's activity (never tap inside a commercial) |
-| `force_close: true` | the last resort for such a commercial: force-close the game with the app's own ADB link (`am force-stop`, then checks the process is gone); sets `closed`. Needs the one-time ADB pairing and Wireless debugging on; if not ready it logs "ADB not ready: ...", sets `closed` false and does nothing else (no swipe, no Home) |
+| `force_close: true` | the last resort for such a commercial: force-close the game with the app's own ADB link (`am force-stop`, then checks the process is gone); sets `closed`; first saves a screenshot and the screen's text (`stuck_screenshot` lists it). Needs the one-time ADB pairing and Wireless debugging on; if not ready it logs "ADB not ready: ...", sets `closed` false and does nothing else (no swipe, no Home) |
 | `log: "text {expr}"`, `status: "text {expr}"` | write to the log; `status` also shows on the live log line |
 | `set: {var: expr}`, `count: stat`, `stop: "reason"` | variables, counters, end the run (`stop: "failed: why"` ends it as failed, like getting stuck: see Routines) |
 | `got: "reward text {expr}"` or `got: {item: "Name", n: expr}` | what the macro got (the items a reward text names, "Gold Coin x5"): shown in the outcome message at the end and kept on the Statistics page |
@@ -75,7 +75,7 @@ Actions (one key each):
 | any step of the game plugin | the game's own steps, written in Kotlin (game.yaml `plugin:`, see [game-profile.md](game-profile.md)) |
 
 Expressions can use the params, variables and `found('t')`, `captured('t')`, `text_has('s')`,
-`screen_text(y0, y1)`, `text_after('marker', y0, y1)` (the text after a marker, e.g. a mail's rewards without its title), `text_x('s', x0, y0, x1, y1)` / `text_y(...)` (the centre, 0..1, of the line saying `s` inside that box of the screen, -1 when there is none: `tap: {x: text_x(...), y: text_y(...)}` taps it), `game_in_front()`, `ad_in_front()` (also true when the game's package shows a portrait frame),  `game_screen()` (the game's own
+`screen_text(y0, y1)`, `text_after('marker', y0, y1)` (the text after a marker, e.g. a mail's rewards without its title), `text_x('s', x0, y0, x1, y1)` / `text_y(...)` (the centre, 0..1, of the line saying `s` inside that box of the screen, -1 when there is none: `tap: {x: text_x(...), y: text_y(...)}` taps it), `game_in_front()` (the game's window has the focus: false when this app's own screen or another app is in front, or the frame is portrait), `ad_in_front()` (also true when the game's package shows a portrait frame),  `game_screen()` (the game's own
 activity in front: no commercial), `on_wifi()` (the phone is on Wi-Fi or another unmetered network), `view_moved()`, `now()`, `pick(i, a, b, ...)`, and three
 signs that a commercial has played to its end, so a macro can close it then instead of after a
 fixed time (logic/AdSigns.kt):
@@ -283,7 +283,8 @@ landscape and its UI scales with the short side).
 ### Notes on the phone
 
 - **Landscape games:** a pillar-boxed (portrait) capture means another app is in front; no tap
-  goes out until the game is back.
+  goes out until the game is back. The same holds when this app's own screen or any other app has
+  the focus (e.g. after a force close): `tap`, `tap_exact`, `drag` and `walk` stop the run with "the game isn't in front: no tap made".
 - **Every run keeps the screen awake** (`ScreenWake.kt`): a macro keeps it on until it stops,
   and each connector call keeps it on for 10 minutes. An all-black capture means the screen is
   off or capture stopped: taps on it are refused, and a macro stops after 2 minutes of black. A
