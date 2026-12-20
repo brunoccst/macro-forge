@@ -21,9 +21,6 @@ import macroforge.MacroLog
  * [forceClose]: the last resort. The app's own ADB link runs `am force-stop` on the game (see below).
  */
 object AdEscape {
-    /** Why ADB couldn't be reached in the current run (null: not tried or fine); reset when a macro starts. */
-    @Volatile var adbNotReady: String? = null
-
     fun home(): Boolean = InputService.instance?.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME) ?: false
 
     fun leave(ctx: Context) {
@@ -51,7 +48,7 @@ object AdEscape {
         val s = InputService.instance ?: throw IllegalStateException("taps are off: turn the accessibility service on")
         val pkg = Game.of(ctx).packageName
         // ADB failed earlier in this run: don't search for it again
-        adbNotReady?.let { MacroLog.e("force close skipped: ADB not ready earlier in this run ($it)", null); return false }
+        AppAdb.notReady?.let { MacroLog.e("force close skipped: ADB not ready earlier in this run ($it)", null); return false }
         MacroLog.i("force-closing the game with ADB (a commercial won't close)")
         if (!AppAdb.paired(s)) {
             MacroLog.e("force close failed: ADB not ready: the app isn't paired with Wireless debugging yet (System page, recording setup)", null)
@@ -62,7 +59,7 @@ object AdEscape {
             AppAdb.ensureWirelessDebugging(s)
             val why = AppAdb.connect(s)
             if (why != null) {
-                adbNotReady = why
+                AppAdb.notReady = why
                 MacroLog.e("force close failed: ADB not ready: $why", null)
                 return false
             }

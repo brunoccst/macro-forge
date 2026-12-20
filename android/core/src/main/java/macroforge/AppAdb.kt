@@ -89,6 +89,9 @@ object AppAdb {
     fun wirelessDebuggingOn(context: Context): Boolean? =
         runCatching { android.provider.Settings.Global.getInt(context.contentResolver, "adb_wifi_enabled") == 1 }.getOrNull()
 
+    /** Why ADB couldn't be reached in the current run (null: not tried or fine); reset when a macro starts. */
+    @Volatile var notReady: String? = null
+
     /**
      * Turn Wireless debugging on by itself when it is off. Needs the one-time grant
      * `adb shell pm grant <package> android.permission.WRITE_SECURE_SETTINGS`; without it nothing
