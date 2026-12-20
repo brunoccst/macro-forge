@@ -45,11 +45,10 @@ After a restart or a Wi-Fi change Android turns Wireless debugging off. The app 
 Setup → Recording, and when recording fails): turn it back on in Developer options; the pairing
 stays.
 
-**Wireless debugging turns on by itself.** Grant the app the permission once from a computer:
-`adb shell pm grant <package> android.permission.WRITE_SECURE_SETTINGS`. When a macro then needs ADB (force
-close of a commercial) and Wireless debugging is off, the app switches it on and waits for it. Without the grant
-the log says so and nothing else changes. When ADB can't be reached once in a run, later force closes in the same
-run skip the search and log "ADB not ready earlier in this run".
+When a macro needs ADB (force close of a commercial) and Wireless debugging is off, the log says
+"ADB not ready: couldn't connect: Wireless debugging is off. Turn it on: Settings → Developer options → Wireless debugging" and nothing else changes. When ADB can't be
+reached once in a run, later force closes in the same run skip the search and log "ADB not ready earlier in
+this run".
 
 ## Recording
 
