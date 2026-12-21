@@ -186,8 +186,10 @@ class InputService : AccessibilityService() {
      * sees this app's own Home coming to the front, e.g. after the game was force-closed.
      */
     fun frontPackage(): String? = runCatching {
-        windows.filter { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION && (it.isFocused || it.isActive) }
-            .sortedByDescending { it.isFocused }
+        val apps = windows.filter { it.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION }
+        // the window with the focus first; when none has it (System UI overlays hold it), the top window of the stack
+        val focused = apps.filter { it.isFocused || it.isActive }.sortedByDescending { it.isFocused }
+        (focused + apps.sortedByDescending { it.layer })
             .mapNotNull { it.root?.packageName?.toString() }
             .firstOrNull { it !in OVERLAYS }
     }.getOrNull()

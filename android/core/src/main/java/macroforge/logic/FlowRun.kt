@@ -229,8 +229,8 @@ class FlowRun(private val scenario: FlowScenario, private val plugin: GamePlugin
         override fun call(name: String, args: List<Any?>): Any? = when (name) {
             "found" -> ctx.find(Expr.str(args[0])) != null
             "captured" -> ctx.vision.library.templates[Expr.str(args[0])]?.available == true
-            // the game's window has the focus (this app's own window or another app in front: no) and no portrait frame
-            "game_in_front" -> gameInFront(ctx)
+            // the game's window is the top app window (this app's own window, another app or an unknown front: no) and no portrait frame
+            "game_in_front" -> gameInFront(ctx) && InputService.instance?.frontPackage() == Game.of(ctx).packageName
             // a commercial in front: the game's package, but an activity other than the game's own, or a portrait frame
             "ad_in_front" -> InputService.instance?.let { s ->
                 val game = Game.of(ctx)
