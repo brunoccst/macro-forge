@@ -53,8 +53,8 @@ object StuckShots {
 
     /** Save [jpeg] for a run of [macro] that stopped for [reason]; keeps the newest [keep]. The saved shot. */
     fun save(dir: File, jpeg: ByteArray, macro: String, reason: String, step: String?, screen: String?,
-             time: Long = System.currentTimeMillis(), keep: Int = if (kind == KIND_MISSING) KEEP_MISSING else KEEP,
-             kind: String = KIND_STUCK): Shot {
+             kind: String = KIND_STUCK, time: Long = System.currentTimeMillis(),
+             keep: Int = if (kind == KIND_MISSING) KEEP_MISSING else KEEP): Shot {
         dir.mkdirs()
         var name = fileName(macro, time)
         var n = 2

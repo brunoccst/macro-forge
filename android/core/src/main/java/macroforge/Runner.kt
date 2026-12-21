@@ -128,7 +128,7 @@ class Context(
     private fun missingShot(key: String, what: String): String? {
         val saver = missingShotSaver ?: return null
         synchronized(missingKeys) {
-            if (missingKeys.size >= MAX_MISSING_SHOTS || !missingKeys.add(key)) return null
+            if (missingKeys.size >= Runner.MAX_MISSING_SHOTS || !missingKeys.add(key)) return null
         }
         val text = runCatching { readText().joinToString(" ") { it.text }.take(300) }.getOrDefault("")
         return runCatching { saver(what, text) }.getOrNull()
