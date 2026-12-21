@@ -99,9 +99,39 @@ class Context(
      * [key] groups the same fallback over runs (default: [what]).
      */
     fun fallback(what: String, fields: Map<String, Any?> = emptyMap(), key: String = what) {
-        MacroLog.i("FALLBACK (discovery): $what")
-        synchronized(fallbacks) { if (what !in fallbacks && fallbacks.size < 30) fallbacks += what }
-        RunTrail.fallback(what, fields + ("key" to key))
+        val shot = missingShot(key, what)
+        MacroLog.i("FALLBACK (discovery): $what" + (shot?.let { " [screenshot $it]" } ?: ""))
+        synchronized(fallbacks) { if (what !in fallbacks && fallbacks.size < 30) fallbacks += what + (shot?.let { " [screenshot $it]" } ?: "") }
+        RunTrail.fallback(what, fields + ("key" to key) + (shot?.let { mapOf("shot" to it) } ?: emptyMap()))
+    }
+
+    /**
+     * Something the macro expected on screen (a marker, a character, a button) is not there, and the
+     * macro does not search for it. Like [fallback] it saves a screenshot ([StuckShots] kind "missing":
+     * once per [key] per run, [MAX_MISSING_SHOTS] per run), logs it, adds it to the run's outcome and
+     * writes a "missing" trail event with the shot's name.
+     */
+    fun missing(what: String, fields: Map<String, Any?> = emptyMap(), key: String = what) {
+        val shot = missingShot(key, what)
+        val tail = shot?.let { " [screenshot $it]" } ?: ""
+        MacroLog.i("MISSING: $what$tail")
+        synchronized(fallbacks) { if (fallbacks.size < 30) fallbacks += "Missing: $what$tail" }
+        RunTrail.event("missing", linkedMapOf<String, Any?>("what" to what, "key" to key) + fields + (shot?.let { mapOf("shot" to it) } ?: emptyMap()))
+    }
+
+    /** Keys that already have a "missing" shot in this run, shared with the macros run inside. */
+    private val missingKeys: MutableSet<String> = java.util.Collections.synchronizedSet(HashSet())
+
+    /** Saves the screen as a "missing" shot (set by [Runner.run]); its file name. */
+    var missingShotSaver: ((String, String) -> String?)? = null
+
+    private fun missingShot(key: String, what: String): String? {
+        val saver = missingShotSaver ?: return null
+        synchronized(missingKeys) {
+            if (missingKeys.size >= Runner.MAX_MISSING_SHOTS || !missingKeys.add(key)) return null
+        }
+        val text = runCatching { readText().joinToString(" ") { it.text }.take(300) }.getOrDefault("")
+        return runCatching { saver(what, text) }.getOrNull()
     }
 
     /** The fixed path or stored spot [key] worked this time: an open fallback with that key is closed ([RunTrail.fallbacks]). */
@@ -644,6 +674,7 @@ object Runner {
         val params = resolve(scenario, given)
         val ctx = Context(capture, files, Vision(library(scenario, files, userTemplates)), params, stopRequested)
         ctx.store = MacroStore.of(scenario.name)
+        ctx.missingShotSaver = { why, text -> saveStuckShot(capture, app, scenario.name, why, MacroLog.status.ifEmpty { null }, text.ifEmpty { lastScreen }, StuckShots.KIND_MISSING) }
         ctx.screenShotSaver = { why, text -> saveStuckShot(capture, app, scenario.name, why, MacroLog.status.ifEmpty { null }, text.ifEmpty { lastScreen }) }
         ctx.debugDir = java.io.File(app.filesDir, "debug").apply { mkdirs() }
         ctx.userTemplates = userTemplates
@@ -691,7 +722,7 @@ object Runner {
 
     /** The screen now as a JPEG the size of the connector's screenshots, saved as a [StuckShots] shot; its file name. */
     private fun saveStuckShot(capture: Capture, app: android.content.Context, macro: String, reason: String,
-                              step: String?, screen: String?): String? = runCatching {
+                              step: String?, screen: String?, kind: String = StuckShots.KIND_STUCK): String? = runCatching {
         val bgr = LiveLog.without { capture.grabColor() } ?: throw IllegalStateException("no screen capture")
         val f = minOf(1.0, STUCK_SHOT_MAX.toDouble() / maxOf(bgr.cols(), bgr.rows()))
         val out = org.opencv.core.Mat()
@@ -701,8 +732,8 @@ object Runner {
         org.opencv.imgcodecs.Imgcodecs.imencode(".jpg", out, buf, org.opencv.core.MatOfInt(org.opencv.imgcodecs.Imgcodecs.IMWRITE_JPEG_QUALITY, 75))
         val bytes = buf.toArray()
         buf.release(); out.release(); bgr.release()
-        val shot = StuckShots.save(StuckShots.dir(app.filesDir), bytes, macro, reason, step, screen)
-        MacroLog.i("screenshot of where it stopped saved: ${shot.name}")
+        val shot = StuckShots.save(StuckShots.dir(app.filesDir), bytes, macro, reason, step, screen, kind = kind)
+        if (kind == StuckShots.KIND_STUCK) MacroLog.i("screenshot of where it stopped saved: ${shot.name}")
         shot.name
     }.onFailure { MacroLog.e("could not save the screenshot of where it stopped", it) }.getOrNull()
 
@@ -714,6 +745,9 @@ object Runner {
 
     /** The longest side of a [StuckShots] screenshot: the connector's screenshot size, so its coordinates fit. */
     private const val STUCK_SHOT_MAX = 1024
+
+    /** At most this many "missing" screenshots per run (see [Context.missing]). */
+    const val MAX_MISSING_SHOTS = 8
 
     /**
      * Run [sub] inside the running macro (Flow's `run:` step) and return its stop reason, for the

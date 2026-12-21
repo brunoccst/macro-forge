@@ -327,8 +327,9 @@ class PhoneTools(
      */
     fun stuckScreenshot(input: Map<String, Any?>): ToolResult {
         val dir = StuckShots.dir(app.filesDir)
-        val shots = StuckShots.list(dir)
-        if (shots.isEmpty()) return ToolResult("no screenshots saved yet: one is saved each time a macro gets stuck, fails or makes a safety stop")
+        val kind = input["kind"]?.toString()?.trim()?.lowercase()?.takeIf { it == StuckShots.KIND_STUCK || it == StuckShots.KIND_MISSING }
+        val shots = StuckShots.list(dir, kind)
+        if (shots.isEmpty()) return ToolResult("no screenshots saved yet: one is saved each time a macro gets stuck, fails, makes a safety stop, or does not find something it expected (kind \"missing\")")
         val want = input["name"]?.toString()?.trim().orEmpty()
         val shot = if (want.isEmpty()) shots.first() else shots.firstOrNull { it.name == want || it.name == "$want.jpg" }
             ?: return ToolResult("no saved screenshot named $want; saved:\n" + shots.joinToString("\n") { StuckShots.describe(it) }, isError = true)

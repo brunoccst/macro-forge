@@ -103,7 +103,7 @@ object RunSummary {
 
     /** The run's fallbacks (discovery where a fixed path should have worked), each with "saved for fixing" when its trail was kept. */
     fun fallbackLines(r: RunStats.Record): List<String> =
-        r.fallbacks.map { "Fell back to discovery: $it" + if (r.trail != null) " (saved for fixing)" else "" }
+        r.fallbacks.map { (if (it.startsWith("Missing: ")) it else "Fell back to discovery: $it") + if (r.trail != null) " (saved for fixing)" else "" }
 
     /** Where the run's time went: the parts that took longest themselves ([Timings.hotspots]). */
     fun timeLine(r: RunStats.Record, top: Int = 5): String? {
