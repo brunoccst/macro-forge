@@ -21,6 +21,8 @@ Connector tools:
 
 ## Reference
 
+**Missing-item screenshots.** `ctx.fallback(...)` and `ctx.missing(what, fields, key)` (something expected on screen is not there and the macro does not search for it) save the screen as a "missing" shot: at most 8 per run, once per key per run, newest 60 kept, never evicting stuck shots. The shot's name goes in the log line, the trail event (`shot` field of a `fallback` or `missing` event), the outcome and `list_fallbacks`. `stuck_screenshot` takes `kind` (`stuck` or `missing`).
+
 ### What is in a trail
 
 One file per run, `<start>-<macro>.jsonl.gz`: one JSON line per event, `t` = ms since the run

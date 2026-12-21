@@ -14,11 +14,17 @@ import java.util.TimeZone
  * names the file, and Claude sees them with the connector's `stuck_screenshot` tool, so an unknown
  * popup that stopped a scheduled run can be looked at afterwards.
  *
- * Kept in the app's own storage only (never uploaded), newest [KEEP] kept. Plain JVM code apart
+ * A second kind, "missing", is saved when a macro expected something that was not on screen (see
+ * [Context.fallback] and [Context.missing]): it has its own cap ([KEEP_MISSING]) and never evicts stuck shots.
+ *
+ * Kept in the app's own storage only (never uploaded), newest [KEEP] stuck shots and [KEEP_MISSING] missing shots kept. Plain JVM code apart
  * from the image encoding (done by the caller), so it is unit tested without a device.
  */
 object StuckShots {
     const val KEEP = 20
+    const val KEEP_MISSING = 60
+    const val KIND_STUCK = "stuck"
+    const val KIND_MISSING = "missing"
 
     data class Shot(
         /** The JPEG's file name, e.g. "20261118-150412-start-game.jpg". */
@@ -28,6 +34,7 @@ object StuckShots {
         val reason: String,
         val step: String? = null,
         val screen: String? = null,
+        val kind: String = KIND_STUCK,
     )
 
     private val json = ObjectMapper()
@@ -46,30 +53,34 @@ object StuckShots {
 
     /** Save [jpeg] for a run of [macro] that stopped for [reason]; keeps the newest [keep]. The saved shot. */
     fun save(dir: File, jpeg: ByteArray, macro: String, reason: String, step: String?, screen: String?,
-             time: Long = System.currentTimeMillis(), keep: Int = KEEP): Shot {
+             time: Long = System.currentTimeMillis(), keep: Int = if (kind == KIND_MISSING) KEEP_MISSING else KEEP,
+             kind: String = KIND_STUCK): Shot {
         dir.mkdirs()
         var name = fileName(macro, time)
         var n = 2
         while (File(dir, name).exists()) name = fileName(macro, time).removeSuffix(".jpg") + "-${n++}.jpg"
         File(dir, name).writeBytes(jpeg)
-        val shot = Shot(name, time, macro, reason, step?.takeIf { it.isNotBlank() }, screen?.takeIf { it.isNotBlank() })
+        val shot = Shot(name, time, macro, reason, step?.takeIf { it.isNotBlank() }, screen?.takeIf { it.isNotBlank() }, kind)
         val m = LinkedHashMap<String, Any?>()
         m["time"] = time; m["macro"] = macro; m["reason"] = reason
+        if (kind != KIND_STUCK) m["kind"] = kind
         shot.step?.let { m["step"] = it }
         shot.screen?.let { m["screen"] = it }
         File(dir, note(name)).writeText(json.writeValueAsString(m))
-        prune(dir, keep)
+        prune(dir, keep, kind)
         return shot
     }
 
-    /** The saved shots, newest first. */
+    /** The saved shots, newest first; only those of [kind] when given. */
+    fun list(dir: File, kind: String? = null): List<Shot> = all(dir).filter { kind == null || it.kind == kind }
+
     @Suppress("UNCHECKED_CAST")
-    fun list(dir: File): List<Shot> {
+    private fun all(dir: File): List<Shot> {
         val jpgs = dir.listFiles { f -> f.isFile && f.name.endsWith(".jpg") } ?: return emptyList()
         return jpgs.map { f ->
             val m = runCatching { json.readValue(File(dir, note(f.name)).readText(), Map::class.java) as Map<String, Any?> }.getOrDefault(emptyMap())
             Shot(f.name, (m["time"] as? Number)?.toLong() ?: f.lastModified(), m["macro"]?.toString() ?: f.name.removeSuffix(".jpg"),
-                m["reason"]?.toString().orEmpty(), m["step"]?.toString(), m["screen"]?.toString())
+                m["reason"]?.toString().orEmpty(), m["step"]?.toString(), m["screen"]?.toString(), m["kind"]?.toString() ?: KIND_STUCK)
         }.sortedWith(compareByDescending<Shot> { it.time }.thenByDescending { it.name })
     }
 
@@ -80,9 +91,9 @@ object StuckShots {
         return File(dir, clean).takeIf { it.isFile }?.readBytes()
     }
 
-    /** Keep the newest [keep] shots (and their notes). */
-    fun prune(dir: File, keep: Int = KEEP) {
-        for (s in list(dir).drop(keep)) {
+    /** Keep the newest [keep] shots of [kind] (and their notes); other kinds are left alone. */
+    fun prune(dir: File, keep: Int = KEEP, kind: String = KIND_STUCK) {
+        for (s in list(dir, kind).drop(keep)) {
             File(dir, s.name).delete()
             File(dir, note(s.name)).delete()
         }
@@ -92,7 +103,7 @@ object StuckShots {
     fun describe(s: Shot, zone: TimeZone = TimeZone.getDefault()): String {
         val at = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).apply { timeZone = zone }.format(Date(s.time))
         val where = listOfNotNull(s.step?.let { "doing \"$it\"" }, s.screen?.let { "last screen seen: $it" }).joinToString("; ")
-        return "${s.name} — $at, ${s.macro}: ${s.reason}" + if (where.isEmpty()) "" else " ($where)"
+        return "${s.name} — $at, ${s.macro}: ${if (s.kind == KIND_MISSING) "missing: " else ""}${s.reason}" + if (where.isEmpty()) "" else " ($where)"
     }
 
     private fun note(jpg: String) = jpg.removeSuffix(".jpg") + ".json"

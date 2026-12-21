@@ -53,4 +53,19 @@ class StuckShotsTest {
         val o = RunSummary.of(r)
         assertTrue(o.lines.any { it.startsWith("Screenshot: 20261118-150412-start-game.jpg") })
     }
+
+    @Test fun missingShotsHaveTheirOwnCapAndNeverEvictStuckShots() {
+        val dir = Files.createTempDirectory("stuck").toFile()
+        val t0 = 1_795_014_252_000L
+        StuckShots.save(dir, byteArrayOf(1), "m", "error: x", null, null, time = t0)
+        for (i in 0 until 5) StuckShots.save(dir, byteArrayOf(i.toByte()), "m", "no marker", null, null, time = t0 + 1000L * (i + 1),
+            keep = 3, kind = StuckShots.KIND_MISSING)
+        assertEquals(3, StuckShots.list(dir, StuckShots.KIND_MISSING).size)
+        assertEquals(1, StuckShots.list(dir, StuckShots.KIND_STUCK).size)
+        assertEquals(4, StuckShots.list(dir).size)
+        // pruning stuck shots leaves the missing ones alone
+        StuckShots.prune(dir, keep = 0)
+        assertEquals(3, StuckShots.list(dir, StuckShots.KIND_MISSING).size)
+        assertTrue(StuckShots.describe(StuckShots.list(dir).first()).contains("missing: no marker"))
+    }
 }
