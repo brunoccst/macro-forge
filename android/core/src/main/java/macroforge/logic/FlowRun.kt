@@ -76,12 +76,12 @@ class FlowRun(private val scenario: FlowScenario, private val plugin: GamePlugin
                 ctx.drag(point(ctx, m["from"]), point(ctx, m["to"]), num(ctx, m["ms"] ?: 300).toLong())
             }
             "walk" in a -> {
-                // walking is a virtual stick: press mid-screen and slide toward the direction
+                // walking is the virtual stick (Stick): press and slide toward the direction
                 requireGameInFront(ctx)
                 val m = map(a["walk"])
                 val d = value(ctx, m["dir"])
-                val (dx, dy) = when (Expr.str(d)) { "up" -> 0.0 to -0.08; "down" -> 0.0 to 0.08; else -> 0.06 * Expr.num(d) to 0.0 }
-                ctx.drag(Point(0.5, 0.55), Point(0.5 + dx, 0.55 + dy), num(ctx, m["ms"] ?: 1500).toLong())
+                val ms = num(ctx, m["ms"] ?: 1500).toLong()
+                when (Expr.str(d)) { "up" -> Stick.walkVertical(ctx, -1.0, ms); "down" -> Stick.walkVertical(ctx, 1.0, ms); else -> Stick.walk(ctx, Expr.num(d), ms) }
             }
             "back" in a -> ctx.back()
             "home" in a -> AdEscape.home()
