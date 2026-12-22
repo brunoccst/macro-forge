@@ -69,7 +69,7 @@ object MacroSteps {
         // (a required step that fails skips the rest, except the always: ones; see Routine)
         // (a step picked in an option: the macro picked now, with the options the step gives it)
         if (macro.steps.isNotEmpty()) {
-            val range = Routine.partRun(macro.routineSteps, options).range
+            val range = Routine.partRun(macro.routineSteps, options).takeIf { it.error == null }
             return macro.routineSteps.mapIndexed { i, rs ->
             if (range != null && (i < range.from || i > range.to)) return@mapIndexed Step(title(rs.macro.trim('{', '}', ' ')) + ": not in the from/to steps, skipped", skipped = true)
             val (name, given) = Routine.fill(rs, options)

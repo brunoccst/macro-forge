@@ -60,7 +60,7 @@ class RoutineTest {
         val r = FlowScenario(mapOf("name" to "r", "params" to mapOf("include_b" to mapOf("default" to false, "help" to "own")),
             "steps" to listOf("a", "b", "{boss}", "a", mapOf("macro" to "{boss}"))), "r")
         // one switch per step (a repeated step shares it), the routine's own declaration wins
-        assertEquals(setOf("include_b", "include_a", "include_boss"), r.params.keys)
+        assertEquals(setOf("include_b", "include_a", "include_boss", "from", "to"), r.params.keys)
         assertEquals("true", r.params.getValue("include_a").default)
         assertTrue(r.params.getValue("include_a").isBool)
         assertEquals("false", r.params.getValue("include_b").default)
@@ -87,15 +87,15 @@ class RoutineTest {
 
     @Test fun fromAndToPickRoutineStepsByNumberOrName() {
         val opts = mapOf("dungeon" to "sea-of-ice")
-        assertEquals(0..3, Routine.partRun(steps, opts).range!!.let { it.from..it.to })
-        assertEquals(1..2, Routine.partRun(steps, opts + mapOf("from" to "2", "to" to "daily-ads")).range!!.let { it.from..it.to })
+        assertEquals(0..3, Routine.partRun(steps, opts).let { it.from..it.to })
+        assertEquals(1..2, Routine.partRun(steps, opts + mapOf("from" to "2", "to" to "daily-ads")).let { it.from..it.to })
         // a picked step is called by its option's name or by the macro picked now
-        assertEquals(1, Routine.partRun(steps, opts + mapOf("from" to "dungeon")).range!!.from)
-        assertEquals(1, Routine.partRun(steps, opts + mapOf("from" to "sea-of-ice")).range!!.from)
+        assertEquals(1, Routine.partRun(steps, opts + mapOf("from" to "dungeon")).from)
+        assertEquals(1, Routine.partRun(steps, opts + mapOf("from" to "sea-of-ice")).from)
     }
 
     @Test fun aBadFromOrToStopsTheRoutine() {
-        assertTrue(Routine.partRun(steps, emptyMap()).range!!.from == 0)
+        assertTrue(Routine.partRun(steps, emptyMap()).from == 0)
         assertTrue(Routine.partRun(steps, mapOf("from" to "nope")).error!!.contains("not one of"))
         assertTrue(Routine.partRun(steps, mapOf("from" to "3", "to" to "1")).error!!.contains("after"))
     }

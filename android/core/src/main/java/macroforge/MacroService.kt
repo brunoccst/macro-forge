@@ -131,13 +131,12 @@ class MacroService : Service() {
             var skipping: String? = null
             // the routine's own options (defaults, globals): the steps picked in them and their options
             val options = Runner.resolve(flow, params)
-            val part = Routine.partRun(flow.routineSteps, options)
-            if (part.range == null) {
-                MacroLog.e(part.error ?: "bad from/to")
-                updateNotification("Stopped: ${part.error}")
+            val range = Routine.partRun(flow.routineSteps, options)
+            if (range.error != null) {
+                MacroLog.e(range.error)
+                updateNotification("Stopped: ${range.error}")
                 return@Thread
             }
-            val range = part.range
             if (range.partial) MacroLog.i("${scenario.name}: steps ${range.from + 1}-${range.to + 1} only")
             RunSummary.hide()
             val routineStart = System.currentTimeMillis()

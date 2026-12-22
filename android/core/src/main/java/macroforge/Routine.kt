@@ -1,7 +1,5 @@
 package macroforge
 
-import macroforge.logic.Parts
-
 /**
  * How a routine (`steps:`) goes on after one of its steps: every step runs, whatever the one
  * before it did, unless a step the routine marks `required:` fails. Then the steps after it
@@ -44,12 +42,29 @@ object Routine {
     fun partNames(steps: List<RoutineStep>, options: Map<String, String>): List<List<String>> =
         steps.map { s -> listOfNotNull(s.macro.trim('{', '}', ' '), fill(s, options)?.first).distinct() }
 
+    /** The steps a routine runs: [from] to [to] (0-based, both included), or the [error] to stop with. */
+    data class Range(val from: Int, val to: Int, val partial: Boolean, val error: String? = null)
+
     /**
-     * The part run the routine's options `from` and `to` ask for ([Parts.parse]: a step's number or
-     * name, empty = the first / the last), or the error to stop with.
+     * The steps the routine's options `from` and `to` ask for: a step's number (1-based) or name
+     * ([partNames]), empty = the first / the last. (The shell cannot use the logic pack's Parts.)
      */
-    fun partRun(steps: List<RoutineStep>, options: Map<String, String>): Parts.Parsed =
-        Parts.parse(options.filterKeys { it == "from" || it == "to" }, partNames(steps, options))
+    fun partRun(steps: List<RoutineStep>, options: Map<String, String>): Range {
+        val names = partNames(steps, options)
+        fun norm(s: String) = s.lowercase().replace(Regex("[^a-z0-9]+"), " ").trim()
+        fun one(key: String, default: Int): Pair<Int, Boolean>? {
+            val raw = options[key]?.trim().orEmpty().removeSuffix(".0")
+            if (raw.isEmpty() || raw.lowercase() in setOf("first", "last", "all")) return default to false
+            raw.toIntOrNull()?.let { return if (it in 1..names.size) (it - 1 to true) else null }
+            val n = norm(raw)
+            val hits = names.indices.filter { i -> names[i].any { norm(it) == n } }.ifEmpty { names.indices.filter { i -> names[i].any { norm(it).contains(n) } } }
+            return hits.singleOrNull()?.let { it to true }
+        }
+        val from = one("from", 0) ?: return Range(0, 0, true, "from \"${options["from"]}\" is not one of the ${names.size} steps (numbers 1-${names.size} or a name)")
+        val to = one("to", names.size - 1) ?: return Range(0, 0, true, "to \"${options["to"]}\" is not one of the ${names.size} steps (numbers 1-${names.size} or a name)")
+        if (from.first > to.first) return Range(0, 0, true, "from (step ${from.first + 1}) is after to (step ${to.first + 1})")
+        return Range(from.first, to.first, from.second || to.second)
+    }
 
     /** A step's stop reason that counts as failed: it got stuck, crashed, or said `stop: "failed: ..."`. */
     fun failed(reason: String) = RunStats.classify(reason).let { it == RunStats.Outcome.STUCK || it == RunStats.Outcome.ERROR }
