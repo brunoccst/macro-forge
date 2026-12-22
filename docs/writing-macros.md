@@ -62,7 +62,7 @@ Actions (one key each):
 |---|---|
 | `tap: name` / `tap: {x: expr, y: expr}` / `tap_exact: {...}` | tap a template where it was found, or a point |
 | `drag: {from: [x, y], to: [x, y], ms: expr}` | press, slide, hold |
-| `walk: {dir: expr, ms: expr}` | walk (-1 left, 1 right, `up`, `down`) |
+| `walk: {dir: expr, ms: expr}` | walk (-1 left, 1 right, `up`, `down`) with the shared stick gesture (`Stick`: press (0.5, 0.65), slide 0.1), the same as the connector's `walk` tool and a game's logic |
 | `back: true`, `wait: s`, `launch: package` | |
 | `home: true`, `leave_ad: true` | Android Home; leave a commercial that won't close (no X, Back ignored): the game's own screen (CLEAR_TOP), which closes the commercial's activity (never tap inside a commercial) |
 | `force_close: true` | the last resort for such a commercial: force-close the game with the app's own ADB link (`am force-stop`, then checks the process is gone); sets `closed`; first saves a screenshot and the screen's text (`stuck_screenshot` lists it). Needs the one-time ADB pairing and Wireless debugging on; if not ready it logs "ADB not ready: ...", sets `closed` false and does nothing else (no swipe, no Home) |

@@ -220,11 +220,11 @@ class PhoneTools(
         if (ctx.refresh().allBlack) return refused("the screen capture is all black: call wake_screen, then screenshot")
         if (!ClaudeSafety.gameInFront(ctx)) return refused("${GameProfile.current.name} is not in front; use launch_game first")
         val ms = (num(input["ms"]) ?: 1500.0).coerceIn(200.0, 6000.0).toLong()
-        val (dx, dy) = when (input["direction"]) {
-            "left" -> -0.06 to 0.0; "right" -> 0.06 to 0.0; "up" -> 0.0 to -0.08; "down" -> 0.0 to 0.08
+        when (input["direction"]) {
+            "left" -> Stick.walk(ctx, -1.0, ms); "right" -> Stick.walk(ctx, 1.0, ms)
+            "up" -> Stick.walkVertical(ctx, -1.0, ms); "down" -> Stick.walkVertical(ctx, 1.0, ms)
             else -> throw IllegalArgumentException("direction must be left, right, up or down")
         }
-        ctx.drag(Point(0.5, 0.55), Point(0.5 + dx, 0.55 + dy), ms)
         return ToolResult("OK")
     }
 
