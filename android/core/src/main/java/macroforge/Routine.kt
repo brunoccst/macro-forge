@@ -6,6 +6,8 @@ package macroforge
  * are skipped (they'd only time out one after another without what it does, e.g. a game that
  * didn't open), except the ones marked `always:` (e.g. the one that turns the game off).
  * A step the user switched off ([switchKey]) is skipped and listed as "skipped (off)".
+ * The options `from` and `to` run only the steps from one to another ([partRun]); the steps
+ * before `from` are skipped and the routine ends after `to` (not even an `always:` step runs).
  */
 object Routine {
     /** A picked step whose option says this runs nothing. */
@@ -30,6 +32,38 @@ object Routine {
         val name = f(step.macro).trim()
         if (name.isEmpty() || name == NONE) return null
         return name to step.params.mapValues { f(it.value) }
+    }
+
+    /**
+     * The names a user can give `from` / `to` for each of a routine's [steps]: its number, the
+     * name it is written with ("{dungeon}" is "dungeon", the option's name), and the macro it runs
+     * now (the one picked in that option).
+     */
+    fun partNames(steps: List<RoutineStep>, options: Map<String, String>): List<List<String>> =
+        steps.map { s -> listOfNotNull(s.macro.trim('{', '}', ' '), fill(s, options)?.first).distinct() }
+
+    /** The steps a routine runs: [from] to [to] (0-based, both included), or the [error] to stop with. */
+    data class Range(val from: Int, val to: Int, val partial: Boolean, val error: String? = null)
+
+    /**
+     * The steps the routine's options `from` and `to` ask for: a step's number (1-based) or name
+     * ([partNames]), empty = the first / the last. (The shell cannot use the logic pack's Parts.)
+     */
+    fun partRun(steps: List<RoutineStep>, options: Map<String, String>): Range {
+        val names = partNames(steps, options)
+        fun norm(s: String) = s.lowercase().replace(Regex("[^a-z0-9]+"), " ").trim()
+        fun one(key: String, default: Int): Pair<Int, Boolean>? {
+            val raw = options[key]?.trim().orEmpty().removeSuffix(".0")
+            if (raw.isEmpty() || raw.lowercase() in setOf("first", "last", "all")) return default to false
+            raw.toIntOrNull()?.let { return if (it in 1..names.size) (it - 1 to true) else null }
+            val n = norm(raw)
+            val hits = names.indices.filter { i -> names[i].any { norm(it) == n } }.ifEmpty { names.indices.filter { i -> names[i].any { norm(it).contains(n) } } }
+            return hits.singleOrNull()?.let { it to true }
+        }
+        val from = one("from", 0) ?: return Range(0, 0, true, "from \"${options["from"]}\" is not one of the ${names.size} steps (numbers 1-${names.size} or a name)")
+        val to = one("to", names.size - 1) ?: return Range(0, 0, true, "to \"${options["to"]}\" is not one of the ${names.size} steps (numbers 1-${names.size} or a name)")
+        if (from.first > to.first) return Range(0, 0, true, "from (step ${from.first + 1}) is after to (step ${to.first + 1})")
+        return Range(from.first, to.first, from.second || to.second)
     }
 
     /** A step's stop reason that counts as failed: it got stuck, crashed, or said `stop: "failed: ..."`. */

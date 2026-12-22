@@ -131,11 +131,20 @@ class MacroService : Service() {
             var skipping: String? = null
             // the routine's own options (defaults, globals): the steps picked in them and their options
             val options = Runner.resolve(flow, params)
+            val range = Routine.partRun(flow.routineSteps, options)
+            if (range.error != null) {
+                MacroLog.e(range.error)
+                updateNotification("Stopped: ${range.error}")
+                return@Thread
+            }
+            if (range.partial) MacroLog.i("${scenario.name}: steps ${range.from + 1}-${range.to + 1} only")
             RunSummary.hide()
             val routineStart = System.currentTimeMillis()
             var routineEnd = "finished"
             try {
                 for ((i, routineStep) in flow.routineSteps.withIndex()) {
+                    if (i > range.to) break
+                    if (i < range.from) { results += "${routineStep.macro}: skipped (before from)"; continue }
                     val picked = Routine.fill(routineStep, options)
                     if (picked != null && Routine.isOff(routineStep, options)) { switchedOff += picked.first; results += "${picked.first}: skipped (off)"; continue }
                     if (picked == null) { results += "${routineStep.macro}: none picked"; continue }

@@ -72,7 +72,13 @@ class FlowScenario(val spec: Map<String, Any?>, val source: String,
             val key = Routine.switchKey(rs.macro)
             if (key !in declared && key !in switches) switches[key] = Param("true", "Include ${rs.macro.trim('{', '}', ' ')}", type = "bool")
         }
-        declared + switches
+        // ... and from / to, to run only some of its steps (see [Routine.partRun]), unless it declares them itself
+        val range = LinkedHashMap<String, Param>()
+        if (parseRoutineSteps(spec).isNotEmpty()) for ((k, help) in listOf(
+            "from" to "First step to run (its number or name). Empty: the first.", "to" to "Last step to run (its number or name). Empty: the last.")) {
+            if (k !in declared) range[k] = Param("", help)
+        }
+        declared + switches + range
     }
     /**
      * The options taken over from the macros it runs (battle.skill_1, ...): set by [InnerParams.link]
