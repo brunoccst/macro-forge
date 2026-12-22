@@ -1,11 +1,15 @@
 package macroforge
 
+import macroforge.logic.Parts
+
 /**
  * How a routine (`steps:`) goes on after one of its steps: every step runs, whatever the one
  * before it did, unless a step the routine marks `required:` fails. Then the steps after it
  * are skipped (they'd only time out one after another without what it does, e.g. a game that
  * didn't open), except the ones marked `always:` (e.g. the one that turns the game off).
  * A step the user switched off ([switchKey]) is skipped and listed as "skipped (off)".
+ * The options `from` and `to` run only the steps from one to another ([partRun]); the steps
+ * before `from` are skipped and the routine ends after `to` (not even an `always:` step runs).
  */
 object Routine {
     /** A picked step whose option says this runs nothing. */
@@ -31,6 +35,21 @@ object Routine {
         if (name.isEmpty() || name == NONE) return null
         return name to step.params.mapValues { f(it.value) }
     }
+
+    /**
+     * The names a user can give `from` / `to` for each of a routine's [steps]: its number, the
+     * name it is written with ("{dungeon}" is "dungeon", the option's name), and the macro it runs
+     * now (the one picked in that option).
+     */
+    fun partNames(steps: List<RoutineStep>, options: Map<String, String>): List<List<String>> =
+        steps.map { s -> listOfNotNull(s.macro.trim('{', '}', ' '), fill(s, options)?.first).distinct() }
+
+    /**
+     * The part run the routine's options `from` and `to` ask for ([Parts.parse]: a step's number or
+     * name, empty = the first / the last), or the error to stop with.
+     */
+    fun partRun(steps: List<RoutineStep>, options: Map<String, String>): Parts.Parsed =
+        Parts.parse(options.filterKeys { it == "from" || it == "to" }, partNames(steps, options))
 
     /** A step's stop reason that counts as failed: it got stuck, crashed, or said `stop: "failed: ..."`. */
     fun failed(reason: String) = RunStats.classify(reason).let { it == RunStats.Outcome.STUCK || it == RunStats.Outcome.ERROR }

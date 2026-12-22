@@ -68,10 +68,13 @@ object MacroSteps {
         // a routine: its macros one after another, each with its own saved options
         // (a required step that fails skips the rest, except the always: ones; see Routine)
         // (a step picked in an option: the macro picked now, with the options the step gives it)
-        if (macro.steps.isNotEmpty()) return macro.routineSteps.map { rs ->
+        if (macro.steps.isNotEmpty()) {
+            val range = Routine.partRun(macro.routineSteps, options).range
+            return macro.routineSteps.mapIndexed { i, rs ->
+            if (range != null && (i < range.from || i > range.to)) return@mapIndexed Step(title(rs.macro.trim('{', '}', ' ')) + ": not in the from/to steps, skipped", skipped = true)
             val (name, given) = Routine.fill(rs, options)
-                ?: return@map Step(title(rs.macro.trim('{', '}', ' ')) + ": none picked, skipped", skipped = true)
-            if (Routine.isOff(rs, options)) return@map Step(title(name) + ": switched off, skipped (off)", skipped = true)
+                ?: return@mapIndexed Step(title(rs.macro.trim('{', '}', ' ')) + ": none picked, skipped", skipped = true)
+            if (Routine.isOff(rs, options)) return@mapIndexed Step(title(name) + ": switched off, skipped (off)", skipped = true)
             val step = callStep(name, given, "", env, routine = given.isEmpty())
             val rule = when {
                 name in macro.required -> "if it fails, the rest is skipped" + if (macro.always.isEmpty()) "" else " but ${macro.always.joinToString()}"
@@ -79,6 +82,7 @@ object MacroSteps {
                 else -> ""
             }
             if (rule.isEmpty()) step else step.copy(note = listOf(step.note, rule).filter { it.isNotEmpty() }.joinToString("; "))
+            }
         }
         val how = spec["how"]
         if (how != null) return how(how, env, explain)

@@ -82,4 +82,21 @@ class RoutineTest {
         assertTrue(o.title, o.title.startsWith("Daily routine stopped early"))
         assertTrue(o.text, o.lines.contains("Skipped (start-game failed): Daily ads, Inbox"))
     }
+
+    private val steps = listOf(RoutineStep("start-game", emptyMap()), RoutineStep("{dungeon}", emptyMap()), RoutineStep("daily-ads", emptyMap()), RoutineStep("stop-game", emptyMap()))
+
+    @Test fun fromAndToPickRoutineStepsByNumberOrName() {
+        val opts = mapOf("dungeon" to "sea-of-ice")
+        assertEquals(0..3, Routine.partRun(steps, opts).range!!.let { it.from..it.to })
+        assertEquals(1..2, Routine.partRun(steps, opts + mapOf("from" to "2", "to" to "daily-ads")).range!!.let { it.from..it.to })
+        // a picked step is called by its option's name or by the macro picked now
+        assertEquals(1, Routine.partRun(steps, opts + mapOf("from" to "dungeon")).range!!.from)
+        assertEquals(1, Routine.partRun(steps, opts + mapOf("from" to "sea-of-ice")).range!!.from)
+    }
+
+    @Test fun aBadFromOrToStopsTheRoutine() {
+        assertTrue(Routine.partRun(steps, emptyMap()).range!!.from == 0)
+        assertTrue(Routine.partRun(steps, mapOf("from" to "nope")).error!!.contains("not one of"))
+        assertTrue(Routine.partRun(steps, mapOf("from" to "3", "to" to "1")).error!!.contains("after"))
+    }
 }
