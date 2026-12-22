@@ -150,7 +150,7 @@ switch). They default to on. A step switched off is skipped, and the outcome lis
 "skipped (off)". A routine can declare an `include_<step>` option itself (its own default and
 help win). A picked step (`{option}`) that is `none` is still left out as before.
 
-Every routine also gets the options `from` and `to` (a step's number, 1-based, or its name: the macro, or the option's name for a picked step; empty = the first / the last). Only the steps from `from` to `to` run; earlier ones are listed as skipped, and the routine ends after `to` (an `always:` step after it does not run either). A name that matches no step stops the routine before it starts. A routine can declare `from` / `to` itself.
+Every routine also gets the options `from` and `to` (a step's number, 1-based, or its name: the macro, or the option's name for a picked step; empty = the first / the last). Only the steps from `from` to `to` run; earlier ones are listed as skipped, and the routine ends after `to` (an `always:` step after it does not run either, and neither does the recovery macro). A `required:` step before `from` runs first all the same, e.g. the one that opens the app, unless its Include switch is off or only `always:` steps would run after it. A name that matches no step stops the routine before it starts. A routine can declare `from` / `to` itself.
 
 A safety stop or ■ still ends the whole routine at once.
 

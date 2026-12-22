@@ -8,6 +8,7 @@ package macroforge
  * A step the user switched off ([switchKey]) is skipped and listed as "skipped (off)".
  * The options `from` and `to` run only the steps from one to another ([partRun]); the steps
  * before `from` are skipped and the routine ends after `to` (not even an `always:` step runs).
+ * A `required:` step before `from` runs all the same ([runsFirst]).
  */
 object Routine {
     /** A picked step whose option says this runs nothing. */
@@ -66,6 +67,18 @@ object Routine {
         return Range(from.first, to.first, from.second || to.second)
     }
 
+    /**
+     * The `required:` steps before `from` that run all the same (0-based), so a run that starts
+     * further on still has what they do (e.g. the game open). None when the user switched them
+     * off, or when no step from `from` to `to` would run but `always:` ones (e.g. only the one
+     * that turns the game off).
+     */
+    fun runsFirst(steps: List<RoutineStep>, options: Map<String, String>, range: Range, required: Set<String>, always: Set<String>): Set<Int> {
+        fun name(i: Int) = if (isOff(steps[i], options)) null else fill(steps[i], options)?.first
+        if (range.error != null || (range.from..range.to).none { i -> name(i).let { it != null && it !in always } }) return emptySet()
+        return (0 until range.from).filter { name(it) in required }.toSet()
+    }
+
     /** A step's stop reason that counts as failed: it got stuck, crashed, or said `stop: "failed: ..."`. */
     fun failed(reason: String) = RunStats.classify(reason).let { it == RunStats.Outcome.STUCK || it == RunStats.Outcome.ERROR }
 
@@ -90,7 +103,7 @@ object Routine {
      * Whether the routine runs its [recovery] macro (game.yaml `recovery_macro`, "" = none) after
      * [step]: between every pair of steps, whatever the step ended on, so the next one always
      * starts on the same screen. Not when the routine is already skipping, when no step
-     * ([moreSteps]) follows, or after the recovery itself.
+     * ([moreSteps]: up to `to`) follows, or after the recovery itself.
      */
     fun recoversAfter(step: String, skipping: String?, recovery: String, moreSteps: Boolean) =
         recovery.isNotEmpty() && step != recovery && skipping == null && moreSteps

@@ -70,14 +70,16 @@ object MacroSteps {
         // (a step picked in an option: the macro picked now, with the options the step gives it)
         if (macro.steps.isNotEmpty()) {
             val range = Routine.partRun(macro.routineSteps, options).takeIf { it.error == null }
+            val first = range?.let { Routine.runsFirst(macro.routineSteps, options, it, macro.required, macro.always) }.orEmpty()
             return macro.routineSteps.mapIndexed { i, rs ->
-            if (range != null && (i < range.from || i > range.to)) return@mapIndexed Step(title(rs.macro.trim('{', '}', ' ')) + ": not in the from/to steps, skipped", skipped = true)
+            if (range != null && i !in first && (i < range.from || i > range.to)) return@mapIndexed Step(title(rs.macro.trim('{', '}', ' ')) + ": not in the from/to steps, skipped", skipped = true)
             val (name, given) = Routine.fill(rs, options)
                 ?: return@mapIndexed Step(title(rs.macro.trim('{', '}', ' ')) + ": none picked, skipped", skipped = true)
             if (Routine.isOff(rs, options)) return@mapIndexed Step(title(name) + ": switched off, skipped (off)", skipped = true)
             val step = callStep(name, given, "", env, routine = given.isEmpty())
             val rule = when {
-                name in macro.required -> "if it fails, the rest is skipped" + if (macro.always.isEmpty()) "" else " but ${macro.always.joinToString()}"
+                name in macro.required -> (if (i in first) "runs first; " else "") +
+                    "if it fails, the rest is skipped" + if (macro.always.isEmpty()) "" else " but ${macro.always.joinToString()}"
                 name in macro.always && macro.required.isNotEmpty() -> "runs even when a step before it failed"
                 else -> ""
             }

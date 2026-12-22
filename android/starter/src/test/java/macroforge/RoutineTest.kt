@@ -94,6 +94,25 @@ class RoutineTest {
         assertEquals(1, Routine.partRun(steps, opts + mapOf("from" to "sea-of-ice")).from)
     }
 
+    private fun first(opts: Map<String, String>) =
+        Routine.runsFirst(steps, opts, Routine.partRun(steps, opts), required, always)
+
+    @Test fun aRequiredStepBeforeFromRunsFirst() {
+        val opts = mapOf("dungeon" to "sea-of-ice")
+        assertEquals(setOf(0), first(opts + mapOf("from" to "daily-ads")))
+        assertEquals(setOf(0), first(opts + mapOf("from" to "daily-ads", "to" to "stop-game")))
+        // nothing before from
+        assertTrue(first(opts).isEmpty())
+    }
+
+    @Test fun aRequiredStepDoesNotRunFirstWhenSwitchedOffOrNotNeeded() {
+        assertTrue(first(mapOf("from" to "daily-ads", "include_start-game" to "false")).isEmpty())
+        // only always: steps would run, or nothing at all
+        assertTrue(first(mapOf("from" to "stop-game")).isEmpty())
+        assertTrue(first(mapOf("from" to "dungeon", "to" to "dungeon", "dungeon" to "none")).isEmpty())
+        assertTrue(first(mapOf("from" to "daily-ads", "to" to "daily-ads", "include_daily-ads" to "false")).isEmpty())
+    }
+
     @Test fun aBadFromOrToStopsTheRoutine() {
         assertTrue(Routine.partRun(steps, emptyMap()).from == 0)
         assertTrue(Routine.partRun(steps, mapOf("from" to "nope")).error!!.contains("not one of"))
