@@ -138,13 +138,14 @@ class MacroService : Service() {
                 return@Thread
             }
             if (range.partial) MacroLog.i("${scenario.name}: steps ${range.from + 1}-${range.to + 1} only")
+            val first = Routine.runsFirst(flow.routineSteps, options, range, flow.required, flow.always)
             RunSummary.hide()
             val routineStart = System.currentTimeMillis()
             var routineEnd = "finished"
             try {
                 for ((i, routineStep) in flow.routineSteps.withIndex()) {
                     if (i > range.to) break
-                    if (i < range.from) { results += "${routineStep.macro}: skipped (before from)"; continue }
+                    if (i < range.from && i !in first) { results += "${routineStep.macro}: skipped (before from)"; continue }
                     val picked = Routine.fill(routineStep, options)
                     if (picked != null && Routine.isOff(routineStep, options)) { switchedOff += picked.first; results += "${picked.first}: skipped (off)"; continue }
                     if (picked == null) { results += "${routineStep.macro}: none picked"; continue }
@@ -157,7 +158,7 @@ class MacroService : Service() {
                     }
                     updateNotification("${scenario.name}: $step (${i + 1}/${steps.size})")
                     MacroLog.prefix = "${scenario.name} ${i + 1}/${steps.size}"
-                    MacroLog.i("${scenario.name}: step ${i + 1}/${steps.size} $step")
+                    MacroLog.i("${scenario.name}: step ${i + 1}/${steps.size} $step" + if (i in first) " (required, runs first)" else "")
                     // the step's own options, then the routine's own settings for it (see InnerParams), then the step's params
                     val reason = Runner.run(sub, MacroParams.load(this, step) + InnerParams.scoped(params, step) + given, cap, this, source = source, routine = scenario.name)
                     results += "$step: $reason"
@@ -167,7 +168,7 @@ class MacroService : Service() {
                     // stopped early): the game's recovery macro (game.yaml recovery_macro) runs between every pair
                     // of steps, so each starts from the same screen
                     val recovery = GameProfile.current.recoveryMacro
-                    if (Routine.recoversAfter(step, Routine.skipAfter(step, reason, flow.required), recovery, i < flow.routineSteps.size - 1)) {
+                    if (Routine.recoversAfter(step, Routine.skipAfter(step, reason, flow.required), recovery, i < range.to)) {
                         MacroLog.i("${scenario.name}: $step ended, running $recovery before the next step")
                         val recovered = try { Scenarios.get(this, recovery) } catch (e: Exception) { MacroLog.e(e.message ?: "unknown macro"); null }
                         if (recovered != null) results += "$recovery (after $step): " + Runner.run(recovered, MacroParams.load(this, recovery), cap, this, source = source, routine = scenario.name)
