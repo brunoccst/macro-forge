@@ -126,6 +126,16 @@ CI step that checks every YAML file.
 - Use relative links, write "the user", and put no images in docs.
 - `python -m pytest -q tools/tests` checks the headings.
 
+### 5.6 Never guess on screen
+
+- A step NEVER taps blindly around a spot. It finds the element (template or text) and taps that.
+- A step that expected something and did not find it MUST report it: `ctx.missing`, or
+  `ctx.fallback` when it then searches. Both keep a screenshot of the moment.
+- Before reporting a search as failed, check that nothing else covered the screen (for example a
+  battle that started during the search).
+- A position read can look clear and still be wrong. Reject a jump that the last movement can't
+  explain.
+
 ## 6. How a change reaches the phone
 
 - Macros, templates and data reach the phone with **no install**: the game app's CI packs them
@@ -134,6 +144,8 @@ CI step that checks every YAML file.
   **no install**.
 - Any other app file needs an **install**. Offer the user a test build through the app's
   **System → Updates → Build to follow**, never through GitHub Actions links.
+- NEVER require a user to run adb from a computer: most users can't. A feature that needs a grant
+  only adb can give stays a manual step on the phone, or waits for another way.
 
 ## 7. Procedures (skills)
 
@@ -165,5 +177,6 @@ other agent MUST open the matching `SKILL.md` and follow its steps in order.
 - [ ] No real game names, personal names, screenshots, secrets or game art in the diff (5.1, 5.2).
 - [ ] The purchase guard is untouched or stricter (5.3).
 - [ ] A broken file still fails on its own (5.4).
+- [ ] No blind taps; a missing element is reported (5.6).
 - [ ] Docs in `docs/` match the change (macro format, profile fields, app behaviour) and follow the template (5.5).
 - [ ] If you learned a new lasting rule from the user, you added it to this file.
