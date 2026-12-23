@@ -142,11 +142,13 @@ data class GameProfile(
 
     companion object {
         /**
-         * [name] as the pairing's device name. Android shows only the text before the first plain space,
-         * so spaces become no-break spaces; characters other than letters, digits and `. _ -` are dropped.
+         * [name] as the pairing's device name. Android shows only the text before the first space (a
+         * no-break space counts too), so spaces become hyphens; characters other than letters, digits
+         * and `. _ -` are dropped.
          */
         fun adbDeviceName(name: String): String =
-            name.trim().replace(Regex("[ \\u00A0]+"), "\u00A0").replace(Regex("[^\\p{L}\\p{N}._\\u00A0-]"), "").ifEmpty { "macroforge" }
+            name.replace(Regex("[\\s\\p{Z}]+"), "-").replace(Regex("[^\\p{L}\\p{N}._-]"), "")
+                .replace(Regex("-{2,}"), "-").trim('-').ifEmpty { "macroforge" }
 
         /** The profile this app was built with. */
         val current: GameProfile by lazy { parse(BuildConfig.GAME_YAML) }
