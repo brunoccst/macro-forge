@@ -38,6 +38,13 @@ class SavedListsTest {
         assertEquals("Pear: ?", SavedLists.line(SavedLists.all(store())[0].items[1]))
     }
 
+    @Test fun keepsThatACappedAmountIsAtLeastThat() {
+        SavedLists.put(store(), "Food", listOf(SavedLists.Item("Apple", 999, orMore = true)))
+        val item = SavedLists.all(store())[0].items[0]
+        assertTrue(item.orMore)
+        assertEquals("Apple: 999+", SavedLists.line(item))
+    }
+
     @Test fun searchMatchesEveryWordInNameOrTitle() {
         SavedLists.put(store(), "Food", listOf(SavedLists.Item("Red Apple", 2), SavedLists.Item("Green Pear", 1)))
         SavedLists.put(store(), "Tools", listOf(SavedLists.Item("Red Rope", 1)))
