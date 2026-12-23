@@ -25,7 +25,7 @@ def test_template_has_the_sections():
 
 
 def test_docs_follow_template():
-    assert len(DOCS) >= 7
+    assert len(DOCS) >= 5
     for doc in DOCS:
         name = doc.relative_to(ROOT)
         assert len(headings(doc, 1)) == 1, f"{name}: needs exactly one H1"

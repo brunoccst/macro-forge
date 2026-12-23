@@ -1,5 +1,5 @@
 name: app-build
-# Reusable: a game app's dev build. Unit tests, the debug APK and the logic pack (docs/logic-pack.md);
+# Reusable: a game app's dev build. Unit tests, the debug APK and the logic pack (docs/android-app.md);
 # on a push (not a pull request) with a signing key, both are published as the pre-release
 # "dev-<branch>", replaced on every push, which the app's updater and build picker install.
 #

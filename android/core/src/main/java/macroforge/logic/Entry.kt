@@ -12,7 +12,7 @@ import macroforge.MacroSteps
  * package ships in the pack; code outside it (the "shell") must never name a class in here.
  *
  * A change here or anywhere in this package reaches a phone with the same shell in a few
- * minutes, without an install (docs/logic-pack.md).
+ * minutes, without an install (docs/android-app.md).
  */
 class Entry : LogicEntry {
     /** Every step a macro may use: the generic ones and the game plugin's (see the list at the top of Flow.kt). */

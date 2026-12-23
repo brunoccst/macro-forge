@@ -92,7 +92,7 @@ All text functions of one pass share one text read of the screen (read again aft
 may change it, such as `back`, `tap` or `wait`). The full,
 current list is the comment at the top of `android/core/src/main/java/macroforge/Flow.kt`.
 A new step written in Kotlin goes in `logic/FlowRun.kt` if any game could use it, else in the
-game's plugin (see [logic-pack.md](logic-pack.md)).
+game's plugin (see [android-app.md](android-app.md#the-logic-pack)).
 
 **Data for a game step.** A macro file may carry more top-level keys than the format above: a
 block of data that one of the game plugin's steps reads (a map's layout, a fixed route). The

@@ -50,12 +50,12 @@ Run these from the repository root.
 | Path | What it holds |
 |---|---|
 | `android/core/src/main/java/macroforge/` | The app shell: permissions, taps, capture, OCR, phone connector, UI, updater, macro runner |
-| `android/core/src/main/java/macroforge/logic/` | Generic macro steps; they also ship as a downloadable logic pack (`docs/logic-pack.md`) |
+| `android/core/src/main/java/macroforge/logic/` | Generic macro steps; they also ship as a downloadable logic pack (`docs/android-app.md`) |
 | `android/starter/` and `starter/` | A made-up example game and its app, to copy when starting a new game app |
 | `relay/` | The Cloudflare Worker that gives the phone connector a public HTTPS address (`relay/README.md`) |
 | `tools/macroforge_pack.py` | Checks a game's macros and builds the macro pack the app downloads |
 | `tools/macroforge_recording.py` | Splits a recording of a run played by hand into taps, holds, flicks and turns (`docs/recording.md`) |
-| `tools/macroforge_trail.py` | Reads the trail of a macro run (`docs/run-trails.md`) |
+| `tools/macroforge_trail.py` | Reads the trail of a macro run (`docs/recording.md`) |
 | `docs/writing-macros.md` | The macro format |
 | `docs/game-profile.md` | The `game.yaml` fields |
 | `docs/android-app.md` | The Android app |
@@ -122,6 +122,9 @@ CI step that checks every YAML file.
   this order: `How to use`, `Reference`, `How it works`, `Limits`, and optionally `History` last.
 - A new feature doc is created by copying the template. A section with nothing to say says so in one
   line; never delete the heading.
+- Keep the documents few: add a section to the doc of the feature it belongs to, not a new file for
+  one more subject. A change that changes behaviour fixes every document that describes it, in the
+  same pull request.
 - Dated notes (YYYY-MM-DD) go in `History`, newest first; trim a note once it is superseded.
 - Use relative links, write "the user", and put no images in docs.
 - `python -m pytest -q tools/tests` checks the headings.
