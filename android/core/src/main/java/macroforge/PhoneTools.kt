@@ -379,6 +379,30 @@ class PhoneTools(
 
     private object ObjectMapperHolder { val json = com.fasterxml.jackson.databind.ObjectMapper() }
 
+    /** read_list: the lists a macro saved ([SavedLists]), filtered by a search. */
+    fun readList(input: Map<String, Any?>): ToolResult {
+        val wanted = input["macro"]?.toString()?.trim().orEmpty()
+        val names = if (wanted.isEmpty()) Scenarios.all(app).map { it.name } else listOf(wanted)
+        val saved = names.associateWith { SavedLists.all(MacroStore.of(it)) }.filterValues { it.isNotEmpty() }
+        if (saved.isEmpty()) return ToolResult(if (wanted.isEmpty()) "no macro has saved a list yet" else "'$wanted' has saved no list yet")
+        val query = input["query"]?.toString().orEmpty()
+        val limit = (num(input["limit"]) ?: 200.0).toInt().coerceIn(1, 2000)
+        val fmt = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US)
+        val out = StringBuilder()
+        var shown = 0
+        var cut = 0
+        for ((macro, lists) in saved) {
+            val hits = SavedLists.search(lists, query)
+            for (list in hits) {
+                out.append("$macro / ${list.title} (read ${fmt.format(java.util.Date(list.updated))}, ${list.items.size} entries)\n")
+                for (item in list.items) if (shown < limit) { out.append("  ${SavedLists.line(item)}\n"); shown++ } else cut++
+            }
+        }
+        if (out.isEmpty()) return ToolResult("nothing matches '$query' in the saved lists. It may never have been read: that is unknown, not zero.")
+        if (cut > 0) out.append("$cut more entries not shown: narrow the query or raise limit\n")
+        return ToolResult(out.toString().trimEnd())
+    }
+
     fun stopMacro(): ToolResult {
         if (!Runner.isRunning) return ToolResult("no macro running")
         Runner.requestStop()

@@ -67,6 +67,8 @@ class MacrosPage(private val a: MainActivity) {
         setPadding(0, dp(4), 0, dp(4))
         setOnClickListener { scenario?.let { s -> a.show(MainActivity.Page.STATS); a.stats.open(s.name) } }
     }
+    /** The lists the open macro saved ([SavedLists]): how much there is, and a button to search them. */
+    private val listsCard = Ui.card(a).apply { visibility = View.GONE }
     private val libraryListener: () -> Unit = { a.runOnUiThread { reload() } }
 
     val view: View
@@ -174,6 +176,7 @@ class MacrosPage(private val a: MainActivity) {
                 addView(Ui.divider(a))
                 addView(detailStats)
             })
+            addView(listsCard)
             addView(Ui.section(a, "Options"))
             addView(Ui.card(a).apply { addView(paramsBox) })
             addView(selectButton)
@@ -214,6 +217,8 @@ class MacrosPage(private val a: MainActivity) {
     fun onResume() {
         MacroLibrary.listeners += libraryListener
         if (detailScreen.visibility != View.VISIBLE) drawList()
+        // a run may have saved a list while the app was in the background
+        else scenario?.let { drawSavedLists(it) }
         updateLibrary(force = !MacroLibrary.isInstalled(a))
     }
 
@@ -513,6 +518,52 @@ class MacrosPage(private val a: MainActivity) {
         detailStats.addView(Ui.text(a, "›", 22f, Ui.MUTED).apply { setPadding(dp(8), 0, dp(4), 0) })
     }
 
+    private fun savedWhen(ms: Long) = java.text.SimpleDateFormat("EEE d MMM, HH:mm", java.util.Locale.getDefault()).format(java.util.Date(ms))
+
+    private fun drawSavedLists(s: Scenario) {
+        listsCard.removeAllViews()
+        val lists = SavedLists.all(MacroStore.of(s.name))
+        listsCard.visibility = if (lists.isEmpty()) View.GONE else View.VISIBLE
+        if (lists.isEmpty()) return
+        listsCard.addView(Ui.text(a, "Saved list", 15f, bold = true))
+        listsCard.addView(Ui.text(a, "${lists.sumOf { it.items.size }} entries in ${lists.size} list(s) · read ${savedWhen(lists.maxOf { it.updated })}", 12.5f, Ui.MUTED))
+        listsCard.addView(Ui.button(a, "Show and search") { showSavedLists(s.name) })
+    }
+
+    /** Every entry of [macro]'s saved lists, under their titles, with a box that filters them as you type. */
+    private fun showSavedLists(macro: String) {
+        val lists = SavedLists.all(MacroStore.of(macro))
+        fun rows(query: String): List<CharSequence> = SavedLists.search(lists, query).flatMap { list ->
+            listOf<CharSequence>("${list.title.uppercase()} · read ${savedWhen(list.updated)}") + list.items.map { SavedLists.line(it) }
+        }
+        val adapter = object : android.widget.ArrayAdapter<CharSequence>(a, android.R.layout.simple_list_item_1, ArrayList(rows(""))) {
+            override fun getView(position: Int, convertView: View?, parent: android.view.ViewGroup): View =
+                super.getView(position, convertView, parent).also { (it as? TextView)?.setTextColor(Ui.TEXT) }
+        }
+        val filter = EditText(a).apply {
+            hint = "Search"
+            setSingleLine()
+            setTextColor(Ui.TEXT)
+            setHintTextColor(Ui.MUTED)
+            background = Ui.rounded(Ui.CARD_ALT, dp(12).toFloat())
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+        }
+        filter.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(t: CharSequence?, st: Int, c: Int, after: Int) {}
+            override fun onTextChanged(t: CharSequence?, st: Int, before: Int, c: Int) {}
+            override fun afterTextChanged(e: android.text.Editable?) {
+                adapter.clear(); adapter.addAll(rows(e?.toString().orEmpty()))
+            }
+        })
+        val body = LinearLayout(a).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(8), dp(16), 0)
+            addView(filter)
+            addView(android.widget.ListView(a).apply { this.adapter = adapter }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(420)))
+        }
+        android.app.AlertDialog.Builder(a).setTitle(Ui.title(macro)).setView(body).setNegativeButton("Close", null).create().show()
+    }
+
     private fun toggleDiagram() {
         val show = diagramCard.visibility != View.VISIBLE
         diagramCard.visibility = if (show) View.VISIBLE else View.GONE
@@ -622,6 +673,7 @@ class MacrosPage(private val a: MainActivity) {
         detailUse.setOnCheckedChangeListener { _, on -> MacroChoice.setUsed(a, s.name, on) }
         showSelected(s)
         drawStatsLink(s)
+        drawSavedLists(s)
         // after the options below are drawn: the steps read them
         if (diagramCard.visibility == View.VISIBLE) diagramCard.post { drawDiagram() }
         paramsBox.removeAllViews()

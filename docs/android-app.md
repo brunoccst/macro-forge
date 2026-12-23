@@ -138,8 +138,12 @@ user's relay, a small Cloudflare Worker on their own account ([relay/README.md](
   without tool calls, and maps the connector's tools (screenshot, zoom, tap, swipe, back, wait,
   walk, read_text, find_template, list_templates, list_macros, read_macro, start_macro,
   macro_status, stop_macro, save_template, save_macro, launch_game, floating_controls,
-  wake_screen, update_app, update_macros, delete_macro, stuck_screenshot) onto `PhoneTools`. tap
+  wake_screen, update_app, update_macros, delete_macro, stuck_screenshot, read_list) onto `PhoneTools`. tap
   and swipe fold the floating buttons first when their window covers the point.
+- `SavedLists.kt`: named lists that a macro's step reads off the game and saves on the phone
+  (in the macro's `MacroStore`): entries with an amount, "?" when unknown, "unsure" when two reads
+  disagreed. The macro's page shows them with a search box, `read_list` reads them for Claude
+  without the game, and other steps ask `SavedLists.amount` (null = unknown, never zero).
 - `StuckShots.kt`: when a macro gets stuck, fails with an error or makes a safety stop, the runner
   saves the screen it stopped on (a 1024 px JPEG plus a note: macro, reason, step, last screen) in
   the app's own storage, newest 20 kept. The outcome message names the file and `stuck_screenshot`

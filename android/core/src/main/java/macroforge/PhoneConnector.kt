@@ -217,7 +217,7 @@ object PhoneConnector {
 
     /** Tools that don't need the screen on (macro files, updates). */
     private val NO_SCREEN = setOf("list_templates", "list_macros", "read_macro", "save_macro", "delete_macro", "update_app", "update_macros", "stuck_screenshot",
-        "list_recordings", "read_recording", "delete_recording", "list_trails", "read_trail", "list_fallbacks")
+        "list_recordings", "read_recording", "delete_recording", "list_trails", "read_trail", "list_fallbacks", "read_list")
 
     /** Tools that touch the screen: not while a macro is driving it. */
     private val DRIVES = setOf("tap", "swipe", "back", "walk", "launch_game")
@@ -263,6 +263,7 @@ object PhoneConnector {
                 "list_trails" -> t.listTrails(a)
                 "read_trail" -> t.readTrail(a)
                 "list_fallbacks" -> t.listFallbacks(a)
+                "read_list" -> t.readList(a)
                 "list_recordings" -> t.listRecordings()
                 "read_recording" -> t.readRecording(a)
                 "delete_recording" -> t.deleteRecording(a)
@@ -381,6 +382,9 @@ object PhoneConnector {
                 "limit" to mapOf("type" to "integer", "description" to "how many events (default 100, up to 500)"))),
         McpServer.McpTool("list_fallbacks", "The open fallbacks: every time a macro fell back to discovery where a fixed path or stored spot should have worked, from the kept trails, grouped (macro and spot), most often first, with what was expected and what was found. A fallback leaves the list once a later run passed that spot on the fixed path. Each one is a bug to fix.",
             mapOf("macro" to str("only this macro's"))),
+        McpServer.McpTool("read_list", "The lists that macros read off the game and saved on the phone (for example an inventory): each entry with its amount and when the list was read. Needs no game. An entry that is missing or shows ? was never read: unknown, not zero.",
+            mapOf("query" to str("only entries whose name or list title has every one of these words"), "macro" to str("only this macro's lists"),
+                "limit" to mapOf("type" to "integer", "description" to "how many entries (default 200)"))),
         McpServer.McpTool("list_recordings", "The recordings saved on the phone, with their size.", emptyMap()),
         McpServer.McpTool("read_recording", "A saved recording as JSON: gestures (down_ms, gap_ms, dur_ms, points [ms since the press, x, y as screen fractions], label = the text under a tap), lines (banner texts that matched, with the time), map_views (times the area map was open). Save the JSON to a file and split it into taps, holds and turns with tools/macroforge_recording.py. With frame_ms or map_view it returns a picture instead: the frame nearest to that time, or the Nth map view.",
             mapOf("name" to str("recording name"), "points" to mapOf("type" to "boolean", "description" to "include each move's points (default true)"),
