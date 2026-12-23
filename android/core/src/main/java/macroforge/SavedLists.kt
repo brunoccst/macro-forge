@@ -12,14 +12,17 @@ object SavedLists {
     private const val PREFIX = "list:"
     private val mapper = ObjectMapper()
 
-    /** One entry. [amount] null: the entry is there but its number is not known. [unsure]: two reads disagreed. */
-    data class Item(val name: String, val amount: Long?, val unsure: Boolean = false)
+    /**
+     * One entry. [amount] null: the entry is there but its number is not known. [unsure]: two reads
+     * disagreed. [orMore]: the screen stops counting there ("999+"), so [amount] is the least it is.
+     */
+    data class Item(val name: String, val amount: Long?, val unsure: Boolean = false, val orMore: Boolean = false)
 
     data class SavedList(val title: String, val updated: Long, val items: List<Item>)
 
     /** Save [items] as the list [title] of [store], replacing the one of that title. */
     fun put(store: MacroStore, title: String, items: List<Item>, now: Long = System.currentTimeMillis()) {
-        val rows = items.map { listOf(it.name, it.amount, it.unsure) }
+        val rows = items.map { listOf(it.name, it.amount, it.unsure, it.orMore) }
         store.put(PREFIX + title, mapper.writeValueAsString(mapOf("updated" to now, "items" to rows)))
     }
 
@@ -28,7 +31,7 @@ object SavedLists {
         runCatching {
             val node = mapper.readTree(store.get(key))
             val items = node.get("items").map { row ->
-                Item(row.get(0).asText(), row.get(1)?.takeIf { it.isNumber }?.asLong(), row.get(2)?.asBoolean() ?: false)
+                Item(row.get(0).asText(), row.get(1)?.takeIf { it.isNumber }?.asLong(), row.get(2)?.asBoolean() ?: false, row.get(3)?.asBoolean() ?: false)
             }
             SavedList(key.removePrefix(PREFIX), node.get("updated").asLong(), items)
         }.getOrNull()
@@ -49,13 +52,14 @@ object SavedLists {
 
     /**
      * The amount of the entry named [name] (case and punctuation ignored), or null when it is not
-     * known: never read, or read without a number. Null is never zero.
+     * known: never read, or read without a number. Null is never zero. For an [Item.orMore] entry
+     * it is the least the amount can be.
      */
     fun amount(store: MacroStore, name: String): Long? {
         val wanted = Ocr.norm(name)
         return all(store).firstNotNullOfOrNull { list -> list.items.firstOrNull { Ocr.norm(it.name) == wanted }?.amount }
     }
 
-    /** One entry as a line: its name, its amount ("?" when unknown) and a mark when unsure. */
-    fun line(item: Item): String = "${item.name}: ${item.amount ?: "?"}" + if (item.unsure) " (unsure)" else ""
+    /** One entry as a line: its name, its amount ("?" when unknown, "+" when or more) and a mark when unsure. */
+    fun line(item: Item): String = "${item.name}: ${item.amount ?: "?"}" + (if (item.orMore) "+" else "") + if (item.unsure) " (unsure)" else ""
 }

@@ -182,7 +182,8 @@ user's relay, a small Cloudflare Worker on their own account ([relay/README.md](
   and swipe fold the floating buttons first when their window covers the point.
 - `SavedLists.kt`: named lists that a macro's step reads off the game and saves on the phone
   (in the macro's `MacroStore`): entries with an amount, "?" when unknown, "unsure" when two reads
-  disagreed. The macro's page shows them with a search box, `read_list` reads them for Claude
+  disagreed, "999+" when the screen stops counting there (the amount is then the least it can be).
+  The macro's page shows them with a search box, `read_list` reads them for Claude
   without the game, and other steps ask `SavedLists.amount` (null = unknown, never zero).
 - `StuckShots.kt`: when a macro gets stuck, fails with an error or makes a safety stop, the runner
   saves the screen it stopped on (a 1024 px JPEG plus a note: macro, reason, step, last screen) in
