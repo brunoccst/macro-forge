@@ -32,10 +32,12 @@ group: daily
 templates: [shop]                     # template folders besides "common" (the user's own are always there)
 params:                               # its own options (the inner macros' come along by themselves)
   max_gifts: {default: 3, help: "gifts to collect at most"}
-  # option kinds: choices: [...] = pills; type: bool = switch (show_if: <switch> hides an option
-  # while that switch is off; beside: <option> draws the switch on the side of that option's box);
-  # type: number = number box; type: search + choices: = a box that opens the choices as a
-  # list with a filter (for long lists); anything else = text box
+  # option kinds: choices: [...] = drop-down; type: bool = switch (beside: <option> draws the
+  # switch on the side of that option's box); type: number = number box; type: search + choices: =
+  # a box that opens the choices as a list with a filter (for long lists); anything else = text box
+  # show_if: <option> = shown only while that switch (or on/off choice) is on
+  # section: <title> = inside a folded section of that title; without it the option always shows
+  # help: stays hidden until the (i) beside the option's name is tapped
   # global: <key> = the option follows that global parameter (game.yaml globals:, set on
   # System → Settings → Global parameters): it gets a "Global" choice, its default unless it gives
   # another one, and while set to it the run uses the global's value

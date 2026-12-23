@@ -28,6 +28,8 @@ data class Param(val default: String, val help: String, val choices: List<String
                   * (e.g. all_keys next to runs); while it is on, that box is greyed out.
                   */
                  val beside: String? = null,
+                 /** The folded section of the options page it belongs to (`section:`), or null: always shown. */
+                 val section: String? = null,
                  /**
                   * The global parameter (System → Settings → Global parameters, see [Globals]) this
                   * option follows while it is set to [Globals.VALUE] ("global"), e.g. skill_1.

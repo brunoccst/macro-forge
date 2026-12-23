@@ -371,6 +371,9 @@ def check(root: Path) -> list[str]:
                     problems.append(f"{rel}: option {k!r} {ref} unknown option {p[ref]!r}")
             if "beside" in p and p.get("type") != "bool" and not isinstance(p.get("default"), bool):
                 problems.append(f"{rel}: option {k!r} has beside but is not a switch")
+            # section: the folded section of the options page it belongs to
+            if "section" in p and not (isinstance(p["section"], str) and p["section"].strip()):
+                problems.append(f"{rel}: option {k!r} section: must be a section's title")
             # type: search is a filterable list of its choices
             if p.get("type") == "search" and not p.get("choices"):
                 problems.append(f"{rel}: option {k!r} is type: search but has no choices:")

@@ -168,3 +168,12 @@ def test_search_options_need_choices(tmp_path):
     problems = mp.check(tmp_path)
     assert any("'b' is type: search but has no choices" in p for p in problems)
     assert not any("'a'" in p for p in problems)
+
+
+def test_an_option_section_must_be_a_title(tmp_path):
+    _game(tmp_path)
+    (tmp_path / "macros" / "basic").mkdir(parents=True)
+    (tmp_path / "macros" / "basic" / "a.yaml").write_text(
+        "name: a\ngroup: basic\nhow: [x]\nparams:\n  ok: {default: 1, section: Test runs}\n"
+        "  bad: {default: 1, section: ''}\nunknown: [{wait: 1}]\n")
+    assert mp.check(tmp_path) == ["basic/a.yaml: option 'bad' section: must be a section's title"]

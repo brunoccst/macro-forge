@@ -64,7 +64,8 @@ class FlowScenario(val spec: Map<String, Any?>, val source: String,
         val default = m?.get("default") ?: if (m != null && global != null) Globals.VALUE else v
         val type = m?.get("type")?.toString() ?: if (default is Boolean) "bool" else "text"
         k.toString() to Param(Expr.str(default), m?.get("help")?.toString() ?: "", choices, type, m?.get("show_if")?.toString(),
-            beside = m?.get("beside")?.toString(), global = global)
+            beside = m?.get("beside")?.toString(), global = global,
+            section = m?.get("section")?.toString()?.trim()?.takeIf { it.isNotEmpty() })
     }.let { declared ->
         // a routine gets one switch per step, "Include <step>" (see [Routine.switchKey]), unless it declares that option itself
         val switches = LinkedHashMap<String, Param>()
