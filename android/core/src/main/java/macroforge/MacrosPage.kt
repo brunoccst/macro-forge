@@ -39,8 +39,12 @@ class MacrosPage(private val a: MainActivity) {
     // the open macro, and the ones opened before it (a macro's diagram opens the macros it runs)
     private var scenario: Scenario? = null
     private val opened = ArrayList<String>()
-    /** Each param's current value, read from its text box, pills or switch. */
+    /** Each param's current value, read from its text box, drop-down or switch. */
     private val paramFields = LinkedHashMap<String, () -> String>()
+    /** The options shown only while another one is on: their views, by that one. */
+    private val dependents = HashMap<String, MutableList<View>>()
+    /** Each folded section's "N changed" label, with the options it counts. */
+    private val changedCounts = LinkedHashMap<TextView, List<String>>()
     private val detailTitle = Ui.text(a, "", 20f, bold = true)
     private val detailIcon: ImageView = Ui.icon(a, R.drawable.ic_puzzle, 32)
     private val detailGroup = Ui.text(a, "", 12f, Ui.MUTED)
@@ -358,23 +362,7 @@ class MacrosPage(private val a: MainActivity) {
         setOnClickListener { opened.clear(); showMacro(m) }
     }
 
-    private fun switch(on: Boolean, changed: (Boolean) -> Unit) = android.widget.Switch(a).apply {
-        isChecked = on
-        thumbTintList = android.content.res.ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(Ui.ACCENT, Ui.MUTED))
-        trackTintList = android.content.res.ColorStateList(arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()), intArrayOf(Ui.ACCENT_DIM, Ui.LINE))
-        setOnCheckedChangeListener { _, v -> changed(v) }
-    }
-
-    private fun switchRow(title: String, help: String, on: Boolean, changed: (Boolean) -> Unit): View = LinearLayout(a).apply {
-        orientation = LinearLayout.HORIZONTAL
-        gravity = Gravity.CENTER_VERTICAL
-        addView(LinearLayout(a).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(Ui.text(a, title, 15f, bold = true))
-            if (help.isNotBlank()) addView(Ui.text(a, help, 12.5f, Ui.MUTED))
-        }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        addView(switch(on, changed))
-    }
+    private fun switch(on: Boolean, changed: (Boolean) -> Unit) = OptionRows.switch(a, on, changed)
 
     // --- custom macros: export, delete ---------------------------------------------------------
 
@@ -581,6 +569,7 @@ class MacrosPage(private val a: MainActivity) {
         val value = paramFields[key]?.invoke()
         // (a run that is going on keeps the options it started with)
         if (s != null && value != null) MacroParams.save(a, s.name, MacroParams.load(a, s.name) + (key to value))
+        if (s != null) countChanged(s)
         if (diagramCard.visibility == View.VISIBLE) diagramCard.post { drawDiagram() }
     }
 
@@ -676,124 +665,118 @@ class MacrosPage(private val a: MainActivity) {
         drawSavedLists(s)
         // after the options below are drawn: the steps read them
         if (diagramCard.visibility == View.VISIBLE) diagramCard.post { drawDiagram() }
+        drawOptions(s)
+    }
+
+    /**
+     * The options of [s]: its own ones that are always shown, then its folded sections
+     * (`section:`), then one folded section per macro it takes options over from.
+     */
+    private fun drawOptions(s: Scenario) {
         paramsBox.removeAllViews()
         paramFields.clear()
+        changedCounts.clear()
+        dependents.clear()
         if (s.params.isEmpty()) paramsBox.addView(Ui.text(a, "This macro has no options.", 13f, Ui.MUTED))
         val last = MacroParams.load(a, s.name)
-        // params shown only while a switch is on: their views, by that switch
-        val dependents = HashMap<String, MutableList<View>>()
-        val switches = HashMap<String, Boolean>()
-        var first = true
+        fun saved(key: String, p: Param) = last[key]
+            ?: if (p.from != null) InnerParams.effective(key, p) { MacroParams.load(a, it) } else p.default
         // switches drawn on the side of another option's box (all_keys beside runs), by that option
         val besides = s.params.filter { (_, p) -> p.isBool && p.beside != null && p.beside in s.params }.entries.associateBy { it.value.beside!! }
-        // the options taken over from the macros it runs (battle.skill_1, see InnerParams): one
-        // folded section per macro, after its own options
-        var section: LinearLayout? = null
-        var sectionOf: String? = null
-        for ((key, p) in s.params) {
-            if (p.isBool && besides[p.beside]?.key == key) continue
-            val value = last[key] ?: if (p.from != null) InnerParams.effective(key, p) { MacroParams.load(a, it) } else p.default
-            if (p.from != sectionOf) {
-                sectionOf = p.from
-                section = p.from?.let { innerSection(it, first) }
-                first = true
+        val entries = s.params.entries.filterNot { (key, p) -> p.isBool && besides[p.beside]?.key == key }
+        val (own, inner) = entries.partition { it.value.from == null }
+        val (shown, folded) = own.partition { it.value.section == null }
+        val containers = LinkedHashMap<Pair<String?, String?>, LinearLayout>()
+        for ((key, p) in shown + folded.groupBy { it.value.section }.values.flatten() + inner) {
+            val container = containers.getOrPut(p.from to if (p.from == null) p.section else null) {
+                when {
+                    p.from != null -> innerSection(p.from, containers.isEmpty())
+                    p.section != null -> ownSection(p.section, folded.filter { it.value.section == p.section }
+                        .flatMap { e -> listOfNotNull(e.key, besides[e.key]?.key) }, s, containers.isEmpty())
+                    else -> LinearLayout(a).apply { orientation = LinearLayout.VERTICAL; paramsBox.addView(this) }
+                }
             }
             val box = LinearLayout(a).apply { orientation = LinearLayout.VERTICAL }
-            (section ?: paramsBox).addView(box)
-            p.showIf?.let { dependents.getOrPut(it) { ArrayList() } += box; box.visibility = if (switches[it] == true) View.VISIBLE else View.GONE }
-            if (!first) box.addView(Ui.divider(a))
-            first = false
-            if (p.isBool) {
-                var cur = FlowScenario.typed(value) == true
-                switches[key] = cur
-                box.addView(switchRow(Ui.title(p.innerKey(key)), p.help, cur) { on ->
-                    cur = on
-                    dependents[key]?.forEach { it.visibility = if (on) View.VISIBLE else View.GONE }
-                    optionChanged(key)
-                })
-                paramFields[key] = { cur.toString() }
-                continue
-            }
-            box.addView(Ui.text(a, Ui.title(p.innerKey(key)), 15f, bold = true))
-            if (p.help.isNotBlank()) box.addView(Ui.text(a, p.help, 12.5f, Ui.MUTED))
-            if (p.choices.isNotEmpty()) {
-                // an option that follows a global parameter: "global" first, shown with the global's value
-                val choices = if (p.global != null && Globals.VALUE !in p.choices) listOf(Globals.VALUE) + p.choices else p.choices
-                val options = if (value in choices) choices else choices + value
-                fun label(o: String) = if (o == Globals.VALUE && p.global != null) Globals.label(a, p) else o
-                if (p.isSearch) {
-                    // a long list: a box showing the pick; tapping it opens the list with a filter
-                    var picked = value
-                    val field = Ui.text(a, label(picked) + "  ▾", 14f).apply {
-                        background = Ui.pressable(a, Ui.CARD_ALT, 12)
-                        setPadding(dp(12), dp(10), dp(12), dp(10))
-                    }
-                    field.setOnClickListener {
-                        searchList(Ui.title(p.innerKey(key)), options, ::label) { o -> picked = o; field.text = label(o) + "  ▾"; optionChanged(key) }
-                    }
-                    box.addView(field, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) })
-                    paramFields[key] = { picked }
-                    continue
-                }
-                // choices as a row of pills: tap one to pick it
-                var cur = value
-                val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(6), 0, 0) }
-                val pills = ArrayList<TextView>()
-                fun paint() = pills.forEach { t ->
-                    val sel = t.tag == cur
-                    t.setTextColor(if (sel) Ui.ON_ACCENT else Ui.TEXT)
-                    t.background = if (sel) Ui.pressableBezel(a, 16) else Ui.pressable(a, Ui.CARD_ALT, 16)
-                }
-                for (o in options) {
-                    val t = Ui.text(a, if (o == Globals.VALUE && p.global != null) Globals.label(a, p) else o, 14f).apply {
-                        tag = o
-                        Ui.centered(this)
-                        minWidth = dp(44)
-                        setPadding(dp(14), dp(8), dp(14), dp(8))
-                        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { rightMargin = dp(8) }
-                        setOnClickListener { cur = o; paint(); optionChanged(key) }
-                    }
-                    pills += t; row.addView(t)
-                }
-                paint()
-                box.addView(HorizontalScrollView(a).apply { isHorizontalScrollBarEnabled = false; addView(row) })
-                paramFields[key] = { cur }
-                continue
-            }
-            // a number box keeps only a number (an old saved "all" becomes the side switch, below)
-            val text = if (p.isNumber && value.trim().removeSuffix(".0").toIntOrNull() == null) p.default else value
-            val field = EditText(a).apply {
-                setText(text)
-                inputType = if (p.isNumber) InputType.TYPE_CLASS_NUMBER else InputType.TYPE_CLASS_TEXT
-                setSingleLine()
-                setTextColor(Ui.TEXT)
-                background = Ui.rounded(Ui.CARD_ALT, dp(12).toFloat())
-                setPadding(dp(12), dp(10), dp(12), dp(10))
-            }
-            paramFields[key] = { field.text.toString() }
-            field.addTextChangedListener(object : android.text.TextWatcher {
-                override fun beforeTextChanged(t: CharSequence?, st: Int, c: Int, after: Int) {}
-                override fun onTextChanged(t: CharSequence?, st: Int, before: Int, c: Int) {}
-                override fun afterTextChanged(e: android.text.Editable?) { optionChanged(key) }
+            if (container.childCount > 0) box.addView(Ui.divider(a))
+            container.addView(box)
+            p.showIf?.let { on -> dependents.getOrPut(on) { ArrayList() } += box }
+            box.addView(optionRow(key, p, saved(key, p), besides[key]?.let { it.key to it.value }, last))
+        }
+        // show_if: an option shows only while the switch (or on/off choice) it names is on
+        for (key in dependents.keys) s.params[key]?.let { p -> showDependents(key, p, paramFields[key]?.invoke() ?: saved(key, p)) }
+        countChanged(s)
+    }
+
+    private fun showDependents(key: String, p: Param, value: String) {
+        val on = OptionRows.isOn(value, p.global?.let { Globals.value(a, it) })
+        dependents[key]?.forEach { it.visibility = if (on) View.VISIBLE else View.GONE }
+    }
+
+    /** One option's line (see [OptionRows]); [side] = the switch drawn beside its box. */
+    private fun optionRow(key: String, p: Param, value: String, side: Pair<String, Param>?, last: Map<String, String>): View {
+        val title = Ui.title(p.innerKey(key))
+        if (p.isBool) {
+            var cur = FlowScenario.typed(value) == true
+            paramFields[key] = { cur.toString() }
+            return OptionRows.row(a, title, p.help, OptionRows.switch(a, cur) { on ->
+                cur = on
+                showDependents(key, p, on.toString())
+                optionChanged(key)
             })
-            val side = besides[key]
-            if (side == null) {
-                box.addView(field, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) })
-                continue
+        }
+        if (p.choices.isNotEmpty()) {
+            // an option that follows a global parameter: "global" first, shown with the global's value
+            val choices = if (p.global != null && Globals.VALUE !in p.choices) listOf(Globals.VALUE) + p.choices else p.choices
+            val options = if (value in choices) choices else choices + value
+            fun label(o: String) = if (o == Globals.VALUE && p.global != null) Globals.label(a, p) else OptionRows.choiceLabel(o)
+            var picked = value
+            paramFields[key] = { picked }
+            fun pick(o: String) { picked = o; showDependents(key, p, o); optionChanged(key) }
+            val field = if (p.isSearch) {
+                // a long list: tapping the box opens the list with a filter
+                OptionRows.pickerField(a, label(picked)).apply {
+                    setOnClickListener { searchList(title, options, ::label) { o -> text = label(o) + "  ▾"; pick(o) } }
+                }
+            } else OptionRows.dropDown(a, options, ::label, { picked }, ::pick)
+            return OptionRows.row(a, title, p.help, field)
+        }
+        // a number box keeps only a number (an old saved "all" becomes the side switch, below)
+        val text = if (p.isNumber && value.trim().removeSuffix(".0").toIntOrNull() == null) p.default else value
+        var typed = text
+        paramFields[key] = { typed }
+        val field = OptionRows.textBox(a, text, p.isNumber) { typed = it; optionChanged(key) }
+        if (side == null) {
+            val short = p.isNumber || maxOf(text.length, p.default.length) <= OptionRows.SHORT_TEXT
+            if (!short) return OptionRows.row(a, title, p.help, below = field)
+            field.layoutParams = LinearLayout.LayoutParams(dp(if (p.isNumber) 80 else 150), LinearLayout.LayoutParams.WRAP_CONTENT)
+            return OptionRows.row(a, title, p.help, field)
+        }
+        // the box and, on its side, a switch (all_keys beside runs) that greys the box out while on
+        val (sideKey, sideParam) = side
+        var on = FlowScenario.typed(last[sideKey] ?: sideParam.default) == true || value.trim().lowercase() == "all"
+        fun grey() { field.isEnabled = !on; field.alpha = if (on) 0.4f else 1f }
+        grey()
+        paramFields[sideKey] = { on.toString() }
+        val controls = LinearLayout(a).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(field, LinearLayout.LayoutParams(dp(64), LinearLayout.LayoutParams.WRAP_CONTENT))
+            addView(Ui.text(a, Ui.title(sideKey), 14f).apply { setPadding(dp(12), 0, dp(4), 0) })
+            addView(OptionRows.switch(a, on) { v -> on = v; grey(); optionChanged(sideKey) })
+        }
+        val help = listOf(p.help, sideParam.help.takeIf { it.isNotBlank() }?.let { "${Ui.title(sideKey)}: $it" }.orEmpty())
+        return OptionRows.row(a, title, help.filter { it.isNotBlank() }.joinToString("\n"), controls)
+    }
+
+    /** "N changed" on each folded section: how many of its options are not at their default. */
+    private fun countChanged(s: Scenario) {
+        for ((label, keys) in changedCounts) {
+            val n = keys.count { k ->
+                val p = s.params[k]
+                val v = paramFields[k]?.invoke()
+                p != null && v != null && !OptionRows.same(v, p.default)
             }
-            // the box and, on its side, a switch (all_keys beside runs) that greys the box out while on
-            val (sideKey, sideParam) = side.key to side.value
-            var on = FlowScenario.typed(last[sideKey] ?: sideParam.default) == true || value.trim().lowercase() == "all"
-            fun grey() { field.isEnabled = !on; field.alpha = if (on) 0.4f else 1f }
-            grey()
-            paramFields[sideKey] = { on.toString() }
-            box.addView(LinearLayout(a).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                addView(field, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-                addView(Ui.text(a, Ui.title(sideKey), 14f).apply { setPadding(dp(14), 0, dp(6), 0) })
-                addView(switch(on) { v -> on = v; grey(); optionChanged(sideKey) })
-            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) })
+            label.text = if (n == 0) "" else "$n changed"
         }
     }
 
@@ -835,17 +818,29 @@ class MacrosPage(private val a: MainActivity) {
         dialog.show()
     }
 
-    /**
-     * A folded section for the options taken over from the macro [inner]: a header to unfold it
-     * (and open that macro), its rows go in the returned box.
-     */
-    private fun innerSection(inner: String, firstOfAll: Boolean): LinearLayout {
+    /** A folded section of the macro's own options (`section:`), closed at first. */
+    private fun ownSection(title: String, keys: List<String>, s: Scenario, firstOfAll: Boolean): LinearLayout {
+        val count = Ui.text(a, "", 12.5f, Ui.WARN)
+        changedCounts[count] = keys
+        return foldedSection(title, count, firstOfAll)
+    }
+
+    /** A folded section for the options taken over from the macro [inner], with a link that opens that macro. */
+    private fun innerSection(inner: String, firstOfAll: Boolean): LinearLayout =
+        foldedSection("${Ui.title(inner)} options", Ui.text(a, "Open", 13f, Ui.ACCENT).apply {
+            setPadding(dp(10), dp(6), dp(4), dp(6))
+            isClickable = true
+            setOnClickListener { open(inner) }
+        }, firstOfAll)
+
+    /** A header ([title], [end] on its right) that unfolds a tinted card; the rows go in the returned box. */
+    private fun foldedSection(title: String, end: View, firstOfAll: Boolean): LinearLayout {
         val body = LinearLayout(a).apply {
             orientation = LinearLayout.VERTICAL
             visibility = View.GONE
-            // the inner macro's options on their own tinted card, apart from the macro's own options
+            // the section's options on their own tinted card, apart from the ones always shown
             background = Ui.rounded(Ui.INNER_SECTION, dp(14).toFloat(), Ui.ACCENT_DIM, dp(1))
-            setPadding(dp(12), dp(4), dp(12), dp(10))
+            setPadding(dp(12), dp(4), dp(12), dp(8))
         }
         val arrow = Ui.text(a, "▸", 16f, Ui.ACCENT, bold = true).apply { setPadding(0, 0, dp(10), 0) }
         val header = LinearLayout(a).apply {
@@ -854,16 +849,8 @@ class MacrosPage(private val a: MainActivity) {
             setPadding(0, dp(10), 0, dp(10))
             isClickable = true
             addView(arrow)
-            addView(LinearLayout(a).apply {
-                orientation = LinearLayout.VERTICAL
-                addView(Ui.text(a, "${Ui.title(inner)} options", 15f, Ui.ACCENT, bold = true))
-                addView(Ui.text(a, "This macro runs $inner and keeps its own settings for it: until you change one here, it follows $inner's own.", 12.5f, Ui.MUTED))
-            }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-            addView(Ui.text(a, "Open", 13f, Ui.ACCENT).apply {
-                setPadding(dp(10), dp(6), dp(4), dp(6))
-                isClickable = true
-                setOnClickListener { open(inner) }
-            })
+            addView(Ui.text(a, title, 15f, Ui.ACCENT, bold = true), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            addView(end)
             setOnClickListener {
                 val show = body.visibility != View.VISIBLE
                 body.visibility = if (show) View.VISIBLE else View.GONE

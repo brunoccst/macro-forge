@@ -291,42 +291,22 @@ class SystemPage(private val a: MainActivity) {
         fun drawOne(key: String, p: Param) {
             globalsCard.addView(Ui.divider(a))
             val value = saved[key] ?: p.default
+            val title = Ui.title(key)
             if (p.isBool) {
-                globalsCard.addView(switchRow(Ui.title(key), p.help, FlowScenario.typed(value) == true) { on -> Globals.set(a, key, on.toString()) })
+                globalsCard.addView(OptionRows.row(a, title, p.help, OptionRows.switch(a, FlowScenario.typed(value) == true) { on -> Globals.set(a, key, on.toString()) }))
                 return
             }
-            globalsCard.addView(Ui.text(a, Ui.title(key), 15f, bold = true))
-            if (p.help.isNotBlank()) globalsCard.addView(Ui.text(a, p.help, 12.5f, Ui.MUTED))
             if (p.choices.isEmpty()) {
-                globalsCard.addView(field(p.default).apply {
-                    setText(value)
-                    if (p.isNumber) inputType = InputType.TYPE_CLASS_NUMBER
-                    onChange { Globals.set(a, key, it) }
-                })
+                val box = OptionRows.textBox(a, value, p.isNumber) { Globals.set(a, key, it) }
+                val short = p.isNumber || maxOf(value.length, p.default.length) <= OptionRows.SHORT_TEXT
+                if (short) box.layoutParams = LinearLayout.LayoutParams(dp(if (p.isNumber) 80 else 150), LinearLayout.LayoutParams.WRAP_CONTENT)
+                globalsCard.addView(OptionRows.row(a, title, p.help, box.takeIf { short }, box.takeIf { !short }))
                 return
             }
-            // choices as a row of pills: tap one to pick it
             var cur = value
-            val row = LinearLayout(a).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(6), 0, 0) }
-            val pills = ArrayList<TextView>()
-            fun paint() = pills.forEach { t ->
-                val sel = t.tag == cur
-                t.setTextColor(if (sel) Ui.ON_ACCENT else Ui.TEXT)
-                t.background = if (sel) Ui.pressableBezel(a, 16) else Ui.pressable(a, Ui.CARD_ALT, 16)
-            }
-            for (o in if (value in p.choices) p.choices else p.choices + value) {
-                val t = Ui.text(a, o, 14f).apply {
-                    tag = o
-                    Ui.centered(this)
-                    minWidth = dp(44)
-                    setPadding(dp(14), dp(8), dp(14), dp(8))
-                    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { rightMargin = dp(8) }
-                    setOnClickListener { cur = o; paint(); Globals.set(a, key, o) }
-                }
-                pills += t; row.addView(t)
-            }
-            paint()
-            globalsCard.addView(android.widget.HorizontalScrollView(a).apply { isHorizontalScrollBarEnabled = false; addView(row) })
+            val options = if (value in p.choices) p.choices else p.choices + value
+            globalsCard.addView(OptionRows.row(a, title, p.help,
+                OptionRows.dropDown(a, options, OptionRows::choiceLabel, { cur }) { o -> cur = o; Globals.set(a, key, o) }))
         }
         for ((key, p) in defs) {
             drawOne(key, p)
