@@ -1,4 +1,4 @@
-"""Read the trail of a macro run (docs/run-trails.md).
+"""Read the trail of a macro run (docs/recording.md).
 
 The app keeps one trail file per macro run on the phone. Claude reads one with the connector's
 ``read_trail`` and saves the JSON lines to a file (never into a repository: it holds the user's

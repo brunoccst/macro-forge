@@ -26,7 +26,7 @@ macro-forge is the generic part. A game app uses it and adds what is its own:
 - `.claude/skills/capture-templates`: a Claude skill that captures missing screen templates from
   the live phone through the connector.
 - `docs`: [the Android app](docs/android-app.md), [writing macros](docs/writing-macros.md),
-  [the game profile](docs/game-profile.md) and [the logic pack](docs/logic-pack.md).
+  [the game profile](docs/game-profile.md) and [the logic pack](docs/android-app.md#the-logic-pack).
 - `starter/game.yaml` and `android/starter`: a made-up game ("Pocket Quest") and its app, with a
   one-step game plugin (`starter.logic.StarterPlugin`). Copy them to start an app for your game.
 

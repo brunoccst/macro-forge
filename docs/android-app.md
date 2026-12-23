@@ -12,6 +12,8 @@ The core runs a game's macros on the phone **by itself**: no PC, no ADB, no root
 - **Floating controls** over the game: the selected macro (tap it to pick another), start /
   pause / stop / restart, shown while screen capture is on.
 
+It also covers the logic pack: how app logic reaches the phone without an install. Read it before you change anything under `logic/`.
+
 ## How to use
 
 ### Screens
@@ -64,6 +66,10 @@ storage, usable in macros by name: `found('my_button')`, `tap: my_button`.
 
 The camera button on the floating buttons (and the connector's `start_recording`) records a run the user plays by hand: touches through the app's own ADB, frames, banner text, map views. See `recording.md`. Code: `Recorder.kt`, `AppAdb.kt`, `TouchLog.kt`, `AdbSetupActivity.kt`, `RecordingActivity.kt`.
 
+### The logic pack
+
+Nothing to do for logic-only changes: a dev build loads the new logic pack by itself. After a shell change the user installs the build through System → Updates → *Build to follow*.
+
 ## Reference
 
 ### Updates and releases
@@ -73,7 +79,7 @@ The camera button on the floating buttons (and the connector's `start_recording`
   follows its branch (`BuildConfig.BRANCH`, normally `main`; System → Updates → *Build to
   follow* lists main and open pull requests' builds): it checks every 3 minutes while the
   connector is on and idle, on `update_app`, and on *Install the newest build*. When only the
-  logic changed it loads the logic pack with no install ([logic-pack.md](logic-pack.md));
+  logic changed it loads the logic pack with no install ([The logic pack](#the-logic-pack));
   otherwise it installs the APK. If Play Protect blocks an unattended install, the app taps
   *Got it* (never *Install anyway*) and doesn't retry that version.
 - **Back on after a dev self-update:** Android ends screen capture when an app is replaced, and
@@ -125,6 +131,40 @@ the macro of a broken file fails with an error that names the file. The pack too
 `--check-yaml` checks every YAML file of a repo in CI, so a broken file shouldn't merge or ship
 in the first place.
 
+### The logic pack
+
+#### Rules for code
+
+- **Overnight or unattended tests:** keep the change inside the two `logic` packages. If the shell must change,
+  batch those changes and ask the user for one install.
+- **Shell code never names a class in `logic`.** It reaches the logic only through the
+  `LogicEntry` / `FlowEngine` interfaces (`Logic.kt`), and creates `logic.Entry` by name.
+  `LogicPackTest` enforces this.
+- **Logic code may use anything in the shell.** The shell is its API, and changing a shell
+  signature that the logic uses means a new app build anyway.
+- **A new macro step:** a generic one (any game could use it) goes in `FlowRun.runAction` and
+  `FlowRun.STEPS`; one that knows the game goes in the game plugin (`actions`
+  and `run`, its basic macros in `stepUses`, its "How it works" words in `explain`). `Entry`
+  lists both. Macros that use it stop being "unsupported" as soon as the pack loads.
+- **Panning a map:** a macro step that reads a map larger than the screen uses
+  `logic/MapSweep.kt` (the corner first, then row by row until the view stops moving, drags only
+  inside a safe area, three different starts before an edge counts). It keeps its own text
+  matching so it ships with the pack.
+- **Generic logic never names game code.** `FlowRun`, `GamePlugin`, `Game` and `AdEscape` work for
+  any game; a game app should test that they never use its own classes.
+- **Values that outlive a run:** logic code reads and writes `ctx.store` (`get`, `put`, `remove`,
+  `keys`, `clear`), a text key-value store per macro (`MacroStore`, one JSON file under
+  `files/macro-store/`, phone only). Deleting a custom macro deletes its values. The store is shell
+  code, so a build that first uses it needs one install.
+- **Stored state:** the loaded pack lives in the app's files (`files/logic/current`). If it fails
+  to load, the app logs why and runs the built-in logic.
+- **A pack that breaks later is turned off.** The shell reaches the pack through a guard: a
+  `LinkageError` from it (a missing class or method, a failed static init) turns the pack off,
+  answers with the built-in logic and reports it (log, news, `macro_status`). A macro run that hits
+  it stops with a clear reason; the next run uses the built-in logic. The broken pack's commit is
+  remembered and not loaded again; a newer pack is. Ordinary exceptions of a macro's steps only
+  fail that run.
+
 ## How it works
 
 ### The phone connector
@@ -164,9 +204,37 @@ user's relay, a small Cloudflare Worker on their own account ([relay/README.md](
 - Tokens: a phone token (app → relay) and a connector token (Claude → relay), 256-bit random,
   stored encrypted with an Android Keystore AES key (`ClaudeSettings.kt`), never logged.
 
+### The logic pack
+
+#### How a build reaches the phone
+
+`android.yml` builds the APK and `logic.zip` (`gradle -p android logicPack`) from the same
+compile. It attaches both to the branch's `dev-<branch>` pre-release, and its notes carry
+`shell: <SHELL_ID>` and `commit: <sha>`.
+
+A dev build checks its branch every 3 minutes while the connector is on and idle. Claude's
+`update_app` tool and System → Updates check it on demand.
+
+- **Same shell** (the notes' `shell` equals the installed app's `BuildConfig.SHELL_ID`): the app
+  downloads `logic.zip` and loads it with a class loader that takes the `logic` package from the
+  pack and everything else from the app. There is no install, no restart and no Play Protect
+  prompt, and the next macro run uses the new logic. A macro that is already running keeps the
+  logic it started with.
+- **Shell changed:** the APK has to be installed as before, which needs the user's approval
+  while Play Protect blocks it. A pack built for another shell is never loaded.
+
+`SHELL_ID` is a hash of every shell file, plus the Gradle build files and game.yaml. Any change to them, even
+a comment, means a new install.
+
 ## Limits
 
 - Every new screen capture needs the user's yes in Android's own question; see *Back on after a dev self-update* under Updates and releases.
 - Play Protect can block an unattended install. The app never taps *Install anyway* and doesn't retry that version.
-- Release builds don't load logic packs ([logic-pack.md](logic-pack.md)).
+- Release builds don't load logic packs ([The logic pack](#the-logic-pack)).
 - A connector tool call must finish within 60 s, so macros run in the background and a question to the user moves to a notification after 45 s.
+
+### The logic pack
+
+- A change to the shell (any shell file, the Gradle build files or game.yaml, even a comment) needs a new install.
+- A pack built for another shell is never loaded.
+- A macro that is already running keeps the logic it started with.
