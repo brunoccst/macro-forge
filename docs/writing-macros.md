@@ -73,7 +73,7 @@ Actions (one key each):
 | `got: "reward text {expr}"` or `got: {item: "Name", n: expr}` | what the macro got (the items a reward text names, "Gold Coin x5"): shown in the outcome message at the end and kept on the Statistics page |
 | `if: expr` + `then:` / `else:`, `repeat: {times: expr, do: [...]}` | control flow |
 | `replay: recording` | play a recorded run again (taps, holds and swipes with their timing); options `repeat`, `wait_for_labels`, `fight_battles`; see [recording.md](recording.md#replaying-a-recording). Recordings get this macro by themselves |
-| `run: macro` / `run: {macro, params, until}` | run another macro (basic macros are made for this), sets `result` |
+| `run: macro` / `run: {macro, params, until}` | run another macro (basic macros are made for this), sets `result`. A run reads the macro files once, at its first lookup of another macro: a macro saved or updated after that is used from the next run |
 | any step of the game plugin | the game's own steps, written in Kotlin (game.yaml `plugin:`, see [game-profile.md](game-profile.md)) |
 
 Expressions can use the params, variables and `found('t')`, `captured('t')`, `text_has('s')`,
