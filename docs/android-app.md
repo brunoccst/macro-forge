@@ -152,6 +152,9 @@ in the first place.
   `logic/MapSweep.kt` (the corner first, then row by row until the view stops moving, drags only
   inside a safe area, three different starts before an edge counts). It keeps its own text
   matching so it ships with the pack.
+- **Going to a known spot on a map:** `logic/MapLocate.kt` finds where the view is from the labels
+  in view whose map coordinates are known, and pans straight to a target; `MapSweep` stays the
+  search when the view can't be located.
 - **Generic logic never names game code.** `FlowRun`, `GamePlugin`, `Game` and `AdEscape` work for
   any game; a game app should test that they never use its own classes.
 - **Values that outlive a run:** logic code reads and writes `ctx.store` (`get`, `put`, `remove`,
