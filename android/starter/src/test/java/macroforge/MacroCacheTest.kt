@@ -14,7 +14,7 @@ class MacroCacheTest {
 
     private var loads = 0
     private var finds = 0
-    private fun cache(all: () -> List<Scenario>?) = MacroCache({ finds++; inner }) { loads++; all() }
+    private fun cache(all: () -> List<Scenario>?) = MacroCache({ finds++; inner }, log = {}) { loads++; all() }
 
     @Test fun loadsAllOnceHoweverOftenAsked() {
         InnerParams.link(listOf(inner, outer))

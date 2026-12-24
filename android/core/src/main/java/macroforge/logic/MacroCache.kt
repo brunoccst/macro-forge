@@ -15,12 +15,13 @@ import macroforge.Scenario
  *
  * When [loadAll] can't load (null, or it fails), [find] answers as before.
  */
-class MacroCache(private val find: (String) -> Scenario?, private val loadAll: () -> List<Scenario>?) : (String) -> Scenario? {
+class MacroCache(private val find: (String) -> Scenario?, private val log: (String) -> Unit = { MacroLog.i(it) },
+                 private val loadAll: () -> List<Scenario>?) : (String) -> Scenario? {
     private val all: Map<String, Scenario>? by lazy {
         val start = System.currentTimeMillis()
-        runCatching { loadAll() }.onFailure { MacroLog.e("could not load the macros at once", it) }.getOrNull()
+        runCatching { loadAll() }.onFailure { log("could not load the macros at once: ${it.message}") }.getOrNull()
             ?.associateBy { it.name }
-            ?.also { MacroLog.i("loaded ${it.size} macros for this run in ${System.currentTimeMillis() - start} ms") }
+            ?.also { log("loaded ${it.size} macros for this run in ${System.currentTimeMillis() - start} ms") }
     }
 
     override fun invoke(name: String): Scenario? {
