@@ -2,6 +2,7 @@ package macroforge.logic
 
 import macroforge.Ocr
 import macroforge.Point
+import macroforge.Region
 
 /**
  * Finds which part of a pannable map is on screen from the labels in view, and pans straight to a
@@ -82,27 +83,108 @@ object MapLocate {
 
     /**
      * Pan the view toward the map spot [target] until [found] reports it: what [found] returned, or
-     * null when the view can't be located, a pan can't move it any more, or [maxPans] pans weren't
-     * enough. The view is looked at first, so a label already in view takes no pan. After a pan whose
+     * null when the view can't be located (and no [start] offset is given), a pan can't move it any
+     * more, or [maxPans] pans weren't enough. A map can open on any view, so the labels in it are what
+     * tell where it is; a single one is enough to start on, the views after it correct the offset. The view is looked at first, so a label already in view takes no pan. After a pan whose
      * view shows no known labels, the offset is carried on by the measured (else expected) movement.
      */
     fun <T : Any> approach(
         view: MapSweep.View, known: List<Known>, target: Point, goal: Point = Point(0.5, 0.6),
         safe: MapSweep.Safe = MapSweep.Safe(), maxPans: Int = 3, minNames: Int = 2,
-        log: (String) -> Unit = {}, found: (List<Ocr.Line>) -> T?,
+        log: (String) -> Unit = {}, start: Point? = null, found: (List<Ocr.Line>) -> T?,
     ): T? {
         var lines = view.read()
         found(lines)?.let { return it }
-        var offset = locate(lines, known, minNames)?.also { log(describe(it)) }?.offset ?: return null
+        var offset = (locate(lines, known, minNames) ?: locate(lines, known, 1))?.also { log(describe(it)) }?.offset ?: start ?: return null
         repeat(maxPans) {
             val d = step(offset, target, goal) ?: return null
-            if (!MapSweep.pan(view, d.x, d.y, lines, safe, log)) return null
-            val moved = view.shift() ?: Point(d.x * GAIN, d.y * GAIN)
+            if (!MapSweep.pan(view, d.x, d.y, lines + boxes(known, offset, target), safe, log)) return null
+            val moved = plausible(view.shift(), d) ?: Point(d.x * GAIN, d.y * GAIN)
             lines = view.read()
             found(lines)?.let { return it }
             offset = locate(lines, known, minNames)?.offset ?: Point(offset.x + moved.x, offset.y + moved.y)
         }
         return null
+    }
+
+    /** How much further than the finger (times [GAIN]) a measured shift may be and still be believed. */
+    private const val OVERSHOOT = 1.15
+
+    /**
+     * [measured] (the content's shift by a drag of [finger]), with what a drag can't do taken out: content
+     * goes the finger's way, no further than it, and not sideways. An axis that claims otherwise is taken
+     * as the finger's own movement. A shorter shift stays (an edge stopped it). Null when not measured.
+     */
+    fun plausible(measured: Point?, finger: Point): Point? {
+        if (measured == null) return null
+        fun axis(m: Double, f: Double): Double {
+            if (Math.abs(f) < 0.02) return 0.0
+            val expected = f * GAIN
+            val part = m / expected
+            return if (part > OVERSHOOT || part < -0.1) expected else m
+        }
+        return Point(axis(measured.x, finger.x), axis(measured.y, finger.y))
+    }
+
+    /** The fewest pans from a view at [offset] that bring the map spot [target] to [goal] (see [step]). */
+    fun pans(offset: Point, target: Point, goal: Point = Point(0.5, 0.6)): Int {
+        val dx = Math.abs(goal.x - (target.x + offset.x))
+        val dy = Math.abs(goal.y - (target.y + offset.y))
+        if (dx <= NEAR && dy <= NEAR) return 0
+        return Math.ceil(maxOf(dx / (MAX_STEP_X * GAIN), dy / (MAX_STEP_Y * GAIN))).toInt().coerceAtLeast(1)
+    }
+
+    /** Where labels of roughly usual size would be on screen at [offset]: the known ones and one at [also]. */
+    fun boxes(known: List<Known>, offset: Point, also: Point? = null): List<Ocr.Line> =
+        (known.map { it.name to it.at } + listOfNotNull(also?.let { "" to it })).map { (name, at) ->
+            Ocr.Line(name, Region(at.x + offset.x - LABEL_W / 2, at.y + offset.y - LABEL_H / 2, LABEL_W, LABEL_H))
+        }
+
+    private const val LABEL_W = 0.14
+    private const val LABEL_H = 0.05
+
+    /**
+     * A view that follows where it is: every drag moves [moved] by what the content really did, and any
+     * read that shows enough known labels fixes where the whole trail started, so [offset] is then known
+     * at every view of it, also at ones with no labels.
+     */
+    class Tracked(private val inner: MapSweep.View, private val known: List<Known>, private val minNames: Int = 2,
+                  private val log: (String) -> Unit = {}) : MapSweep.View {
+        /** How far the content moved since this view was made. */
+        var moved = Point(0.0, 0.0)
+            private set
+        /** Drags that moved the content. */
+        var drags = 0
+            private set
+        private var start: Point? = null
+        /** Whether [start] comes from fewer than [minNames] labels: the next enough of them replaces it. */
+        private var tentative = false
+        private var last: Point? = null
+
+        /** The map offset (screen = map + offset) of the view this trail started at, once known. */
+        val startOffset: Point? get() = start
+
+        /** The map offset of the view now, once known. */
+        val offset: Point? get() = start?.let { Point(it.x + moved.x, it.y + moved.y) }
+
+        override fun read(): List<Ocr.Line> = inner.read().also { lines ->
+            val sure = locate(lines, known, minNames)
+            val fix = sure ?: (if (start == null || tentative) locate(lines, known, 1) else null) ?: return@also
+            if (start == null) log(describe(fix))
+            tentative = sure == null
+            // the labels in view are the truth: the trail's start follows them
+            start = Point(fix.offset.x - moved.x, fix.offset.y - moved.y)
+        }
+
+        override fun drag(from: Point, to: Point): Boolean {
+            val did = inner.drag(from, to)
+            val finger = Point(to.x - from.x, to.y - from.y)
+            last = if (did) plausible(inner.shift(), finger) ?: Point(finger.x * GAIN, finger.y * GAIN) else Point(0.0, 0.0)
+            if (did) { drags++; moved = Point(moved.x + last!!.x, moved.y + last!!.y) }
+            return did
+        }
+
+        override fun shift() = last
     }
 
     private fun describe(f: Fix) = "view located by ${f.names.joinToString()}: offset (${"%.2f".format(f.offset.x)}, ${"%.2f".format(f.offset.y)})"

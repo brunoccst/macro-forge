@@ -149,12 +149,14 @@ in the first place.
   and `run`, its basic macros in `stepUses`, its "How it works" words in `explain`). `Entry`
   lists both. Macros that use it stop being "unsupported" as soon as the pack loads.
 - **Panning a map:** a macro step that reads a map larger than the screen uses
-  `logic/MapSweep.kt` (the corner first, then row by row until the view stops moving, drags only
-  inside a safe area, three different starts before an edge counts). It keeps its own text
-  matching so it ships with the pack.
+  `logic/MapSweep.kt`: `sweep` reads every part (the corner first, then row by row until the view
+  stops moving); `explore` looks for one thing, nearest parts first, never a part twice and never past
+  a known edge. Drags stay inside a safe area, and two starts clear of every label (or three starts)
+  must fail before an edge counts. It keeps its own text matching so it ships with the pack.
 - **Going to a known spot on a map:** `logic/MapLocate.kt` finds where the view is from the labels
-  in view whose map coordinates are known, and pans straight to a target; `MapSweep` stays the
-  search when the view can't be located.
+  in view whose map coordinates are known, and pans straight to a target; `MapLocate.Tracked` keeps
+  that position through a whole search, and `explore` is the fallback when the view can't be located.
+  A trip is never longer than it must be: no sweep where the spot is known.
 - **Generic logic never names game code.** `FlowRun`, `GamePlugin`, `Game` and `AdEscape` work for
   any game; a game app should test that they never use its own classes.
 - **Values that outlive a run:** logic code reads and writes `ctx.store` (`get`, `put`, `remove`,
