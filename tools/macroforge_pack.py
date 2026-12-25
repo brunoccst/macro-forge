@@ -323,9 +323,11 @@ def check(root: Path) -> list[str]:
             problems.append(f"{rel}: group {group!r} belongs in macros/{group}/")
         if groups and group not in groups:
             problems.append(f"{rel}: group {group!r} is not one of game.yaml's groups")
-        for t in spec.get("templates") or []:
+        if "picture_folders" in spec and "templates" in spec:
+            problems.append(f"{rel}: templates: is the old name of picture_folders:, keep only picture_folders:")
+        for t in spec.get("picture_folders", spec.get("templates")) or []:
             if t not in folders:
-                problems.append(f"{rel}: template folder {t!r} not in the pack")
+                problems.append(f"{rel}: picture folder {t!r} not in the pack")
         used = _runs(spec.get("setup")) + _runs(spec.get("unknown"))
         for acts in (spec.get("handlers") or {}).values():
             used += _runs(acts)
@@ -393,6 +395,11 @@ def check(root: Path) -> list[str]:
     return problems
 
 
+def _for_the_phone(macro: str) -> str:
+    """A macro's text as the pack carries it: `picture_folders:` under its old name, which every installed app reads."""
+    return re.sub(r"(?m)^picture_folders:", "templates:", macro)
+
+
 def build(out: Path, root: Path, commit: str = "", branch: str = "") -> int:
     """Write the pack to [out]; the number of files in it."""
     problems = check(root)
@@ -401,7 +408,10 @@ def build(out: Path, root: Path, commit: str = "", branch: str = "") -> int:
     files = pack_files(root)
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
         for arc, f in files.items():
-            z.write(f, arc)
+            if arc.startswith("macros/"):
+                z.writestr(arc, _for_the_phone(f.read_text(encoding="utf-8")))
+            else:
+                z.write(f, arc)
         z.writestr("pack.json", json.dumps({"commit": commit, "branch": branch, "macros": sorted(macros(root))}, indent=1))
     return len(files)
 

@@ -29,7 +29,7 @@ fixes it from the stop reason.
 name: shop-gift
 description: One line shown in the app.
 group: daily
-templates: [shop]                     # template folders besides "common" (the user's own are always there)
+picture_folders: [shop]               # folders of saved screen pictures besides "common" (the user's own are always there)
 params:                               # its own options (the inner macros' come along by themselves)
   max_gifts: {default: 3, help: "gifts to collect at most"}
   # option kinds: choices: [...] = drop-down; type: bool = switch (beside: <option> draws the
@@ -218,6 +218,10 @@ Rules for a macro that offers them:
 - The outcome reads "part run: maps 2-2, pass 1/3, dry run". Part runs are left out of par times and the Statistics totals.
 
 ### Templates and screens
+
+A macro's `picture_folders:` names the folders of the library it looks in, besides `common`. Its old
+name, `templates:`, is still read. The macro pack carries it under the old name, so an app installed
+before the rename runs the pack unchanged.
 
 A template is a small crop of the screen (a button label, an icon) that the app looks for with
 OpenCV. Through the connector, Claude captures one from the live screen with `save_template` (it

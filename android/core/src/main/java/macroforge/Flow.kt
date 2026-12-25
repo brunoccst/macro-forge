@@ -8,7 +8,7 @@ import org.snakeyaml.engine.v2.api.LoadSettings
  *
  *   name: grind-battles
  *   description: ...
- *   templates: [grind_battles]          # template folders besides "common" (and the user's own)
+ *   picture_folders: [battle]           # picture folders besides "common" (and the user's own)
  *   params:  {battles: {default: 10, help: "..."}}
  *   screens: [battle_result, battle_command, field]   # priority order
  *   define_screens: {my_screen: {require: [my_template]}}   # optional, for your own screens
@@ -54,7 +54,8 @@ class FlowScenario(val spec: Map<String, Any?>, val source: String,
     /** The recording this macro replays ([RecordedRuns]), or null: it is a macro file. */
     val recorded: String? = spec["recorded"] as? String
     override val icon = spec["icon"] as? String ?: ""
-    override val templateFolders: List<String> = list(spec["templates"]).map { it.toString() }
+    /** `picture_folders:`, or `templates:`, its old name (macros saved on a phone, and packs built for older apps). */
+    override val templateFolders: List<String> = list(spec["picture_folders"] ?: spec["templates"]).map { it.toString() }
     /** The options this macro declares itself. */
     val ownParams: Map<String, Param> = map(spec["params"]).entries.associate { (k, v) ->
         val m = mapOrNull(v)
