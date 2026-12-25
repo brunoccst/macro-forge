@@ -93,4 +93,20 @@ class MapLocateTest {
         assertEquals(1, view.drags)
         assertEquals(from.x, view.startOffset!!.x, 0.01)
     }
+
+    @Test fun aSpotIsReachedFromAnyOpeningViewThatShowsALabel() {
+        val target = Point(1.4, 0.6)
+        val labels = known + MapLocate.Known("Far Tower", target)
+        // around the target, the usual view, half way, and the far side
+        var located = 0
+        for (from in listOf(Point(-0.9, 0.0), Point(0.0, 0.0), Point(-0.45, 0.1), Point(0.3, -0.1))) {
+            val sim = Sim(from, minX = -1.5, maxX = 0.5)
+            if (MapLocate.locate(sim.read(), labels, 1) == null) continue
+            located++
+            val hit = MapLocate.approach(sim, labels, target) { l -> l.firstOrNull { it.text == "Far Tower" && it.center.x in 0.1..0.9 } }
+            assertNotNull("from $from", hit)
+            assert(sim.drags <= MapLocate.pans(from, target)) { "from $from: ${sim.drags} drags" }
+        }
+        assert(located >= 3) { "only $located views had a label" }
+    }
 }

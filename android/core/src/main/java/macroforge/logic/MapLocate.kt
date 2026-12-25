@@ -84,7 +84,8 @@ object MapLocate {
     /**
      * Pan the view toward the map spot [target] until [found] reports it: what [found] returned, or
      * null when the view can't be located (and no [start] offset is given), a pan can't move it any
-     * more, or [maxPans] pans weren't enough. The view is looked at first, so a label already in view takes no pan. After a pan whose
+     * more, or [maxPans] pans weren't enough. A map can open on any view, so the labels in it are what
+     * tell where it is; a single one is enough to start on, the views after it correct the offset. The view is looked at first, so a label already in view takes no pan. After a pan whose
      * view shows no known labels, the offset is carried on by the measured (else expected) movement.
      */
     fun <T : Any> approach(
@@ -94,7 +95,7 @@ object MapLocate {
     ): T? {
         var lines = view.read()
         found(lines)?.let { return it }
-        var offset = locate(lines, known, minNames)?.also { log(describe(it)) }?.offset ?: start ?: return null
+        var offset = (locate(lines, known, minNames) ?: locate(lines, known, 1))?.also { log(describe(it)) }?.offset ?: start ?: return null
         repeat(maxPans) {
             val d = step(offset, target, goal) ?: return null
             if (!MapSweep.pan(view, d.x, d.y, lines + boxes(known, offset, target), safe, log)) return null
@@ -156,6 +157,8 @@ object MapLocate {
         var drags = 0
             private set
         private var start: Point? = null
+        /** Whether [start] comes from fewer than [minNames] labels: the next enough of them replaces it. */
+        private var tentative = false
         private var last: Point? = null
 
         /** The map offset (screen = map + offset) of the view this trail started at, once known. */
@@ -165,11 +168,12 @@ object MapLocate {
         val offset: Point? get() = start?.let { Point(it.x + moved.x, it.y + moved.y) }
 
         override fun read(): List<Ocr.Line> = inner.read().also { lines ->
-            locate(lines, known, minNames)?.let { fix ->
-                if (start == null) log(describe(fix))
-                // the labels in view are the truth: the trail's start follows them
-                start = Point(fix.offset.x - moved.x, fix.offset.y - moved.y)
-            }
+            val sure = locate(lines, known, minNames)
+            val fix = sure ?: (if (start == null || tentative) locate(lines, known, 1) else null) ?: return@also
+            if (start == null) log(describe(fix))
+            tentative = sure == null
+            // the labels in view are the truth: the trail's start follows them
+            start = Point(fix.offset.x - moved.x, fix.offset.y - moved.y)
         }
 
         override fun drag(from: Point, to: Point): Boolean {
