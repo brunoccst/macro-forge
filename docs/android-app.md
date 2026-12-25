@@ -64,6 +64,21 @@ the log.
 The connector's `save_template` saves a box of the current screen as a template in the app's
 storage, usable in macros by name: `found('my_button')`, `tap: my_button`.
 
+### The ring round the floating handle
+
+| Ring | Meaning |
+|---|---|
+| none | idle |
+| blue, spinning | a macro is running (also one Claude started) |
+| amber, steady | the macro is paused |
+| red, spinning | a run is being recorded |
+| orange, spinning | Claude is controlling the game through the phone connector |
+
+When several apply, the order is recording, paused, macro running, Claude. Claude's ring starts with a call that
+looks at or touches the screen (screenshot, zoom, wake_screen, tap, swipe, back, wait, walk, read_text,
+find_template, save_template, launch_game) and stops 60 seconds after the last one, or at once when the connector
+turns off. Status checks and macro files don't count. Code: `ControlRing.kt`, `ControlsOverlay.kt`, `SpinnerRing.kt`.
+
 ### Recording a run
 
 The camera button on the floating buttons (and the connector's `start_recording`) records a run the user plays by hand: touches through the app's own ADB, frames, banner text, map views. See `recording.md`. Code: `Recorder.kt`, `AppAdb.kt`, `TouchLog.kt`, `AdbSetupActivity.kt`, `RecordingActivity.kt`.

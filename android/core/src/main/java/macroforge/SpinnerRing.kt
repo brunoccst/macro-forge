@@ -16,7 +16,7 @@ import android.os.SystemClock
  *
  * - [Mode.OFF]: nothing (idle).
  * - [Mode.SPIN]: a bright arc with a fading tail that circles the badge over a faint track
- *   (a macro is running), so it reads at a glance even over a busy game screen.
+ *   (something is at work: see [ControlRing]), so it reads at a glance even over a busy game screen.
  * - [Mode.STILL]: a steady full ring (paused).
  *
  * The spin is timed from the clock in [draw] and redraws itself frame by frame only while

@@ -34,6 +34,12 @@ object PhoneConnector {
     val listeners = java.util.concurrent.CopyOnWriteArrayList<() -> Unit>()
     private fun changed() { listeners.forEach { runCatching { it() } } }
 
+    private val control = ClaudeControl()
+    /** Claude is looking at or touching the game (or did within the last minute): see [ClaudeControl]. */
+    val controlling: Boolean get() = control.active(android.os.SystemClock.uptimeMillis())
+    /** Tells the listeners when [controlling] runs out. */
+    private val controlOver = Runnable { changed() }
+
     private const val IDLE_OFF_MS = 30 * 60_000L
     /**
      * Claude's connector tool calls time out after 60 s (claude.ai): answer before that, so the tap
@@ -83,6 +89,8 @@ object PhoneConnector {
     fun stopConnector(why: String = "off") {
         if (!enabled.compareAndSet(true, false)) return
         stop.set(true)
+        main.removeCallbacks(controlOver)
+        control.clear()
         socket?.close(1000, "off")
         socket = null
         ScreenWake.release("connector")
@@ -234,6 +242,12 @@ object PhoneConnector {
         if (!Runner.isRunning) MacroLog.show("Claude (connector): $name") // a running macro keeps its own status line
         // the screen on (and kept on while Claude works): with it off the capture is black and taps land nowhere
         if (name !in NO_SCREEN) ScreenWake.ensureOn("connector", SCREEN_HOLD_MS)
+        // not after the connector was turned off with this call still queued: the ring stays off
+        val counted = enabled.get() && control.begin(name)
+        if (counted) {
+            main.removeCallbacks(controlOver)
+            changed()
+        }
         return try {
             when (name) {
                 "screenshot" -> t.screenshot(null)
@@ -280,6 +294,12 @@ object PhoneConnector {
                     ToolResult("$why. The phone connector has turned itself off; the user can turn it on again in the app.", isError = true)
                 }
                 else -> ToolResult(why, isError = true)
+            }
+        } finally {
+            if (counted) {
+                control.end(android.os.SystemClock.uptimeMillis())
+                main.removeCallbacks(controlOver)
+                if (enabled.get()) main.postDelayed(controlOver, ClaudeControl.HOLD_MS)
             }
         }
     }

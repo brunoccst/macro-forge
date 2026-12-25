@@ -20,11 +20,12 @@ import kotlin.math.abs
  * Floating controls over the game (round chrome-and-navy icons from res/drawable-nodpi/overlay_*):
  * the selected macro (tap it to pick another: tabs like the
  * Macros page, in a list that scrolls), and start / pause-resume / stop / restart it without
- * leaving the game, and ⌂ swaps between this app and the game: it opens this app, or, when this
+ * leaving the game, and ⇄ swaps between this app and the game: it opens this app, or, when this
  * app is already in front, brings the game back (no trip through the home screen). Drawn as an accessibility overlay (no
  * "draw over other apps" permission needed). Drag the handle to move it; tap
  * the handle (the round "AM" badge) to fold the buttons away. A ring around the handle shows
- * the state: none = idle, a bright chrome-blue arc spinning round the badge = running, a steady amber ring = paused.
+ * the state ([ControlRing]): none = idle, an arc spinning round the badge = running (chrome blue),
+ * recording (red) or Claude controlling the game (orange), a steady amber ring = paused.
  *
  * It sits on the screen edge, away from the game's buttons; macros that tap
  * near it could hit it, so move it if it's in the way.
@@ -42,7 +43,7 @@ class ControlsOverlay(private val service: InputService) {
     private val handleRoot = LinearLayout(service).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.END }
     private val root = LinearLayout(service).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.END }
     private val buttons = LinearLayout(service).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.END }
-    /** The state ring drawn around the handle's badge (spins while a macro runs). */
+    /** The state ring drawn around the handle's badge. */
     private val ring = SpinnerRing(dp(RING).toFloat())
     private val handle = round(R.drawable.overlay_bubble, "${GameProfile.current.appName} controls").apply {
         background = android.graphics.drawable.LayerDrawable(arrayOf(ring, service.getDrawable(R.drawable.overlay_bubble)))
@@ -146,13 +147,16 @@ class ControlsOverlay(private val service: InputService) {
         Runner.listeners += listener
         Recorder.listeners += recordListener
         LiveLog.listeners += liveListener
+        PhoneConnector.listeners += listener
         liveLog.start()
+        refresh()
     }
 
     fun hide() {
         Runner.listeners -= listener
         Recorder.listeners -= recordListener
         LiveLog.listeners -= liveListener
+        PhoneConnector.listeners -= listener
         liveLog.stop()
         buttons.animate().cancel()
         runCatching { if (root.parent != null) wm.removeView(root) }
@@ -382,11 +386,12 @@ class ControlsOverlay(private val service: InputService) {
             wasRunning = Runner.isRunning
             setFolded(wasRunning, animate = true)
         }
-        when {
-            Recorder.isRecording -> ring.set(SpinnerRing.Mode.STILL, Color.parseColor("#E53935"))
-            Runner.isPaused -> ring.set(SpinnerRing.Mode.STILL, PAUSED)
-            Runner.isRunning -> ring.set(SpinnerRing.Mode.SPIN, RUNNING)
-            else -> ring.set(SpinnerRing.Mode.OFF, Color.TRANSPARENT)
+        when (ControlRing.of(Recorder.isRecording, Runner.isPaused, Runner.isRunning, PhoneConnector.controlling)) {
+            ControlRing.RECORDING -> ring.set(SpinnerRing.Mode.SPIN, RECORDING)
+            ControlRing.PAUSED -> ring.set(SpinnerRing.Mode.STILL, PAUSED)
+            ControlRing.RUNNING -> ring.set(SpinnerRing.Mode.SPIN, RUNNING)
+            ControlRing.CLAUDE -> ring.set(SpinnerRing.Mode.SPIN, CLAUDE)
+            ControlRing.IDLE -> ring.set(SpinnerRing.Mode.OFF, Color.TRANSPARENT)
         }
         // while recording only ⏹ shows: the other buttons would be recorded over
         val recording = Recorder.isRecording
@@ -487,5 +492,7 @@ class ControlsOverlay(private val service: InputService) {
         /** State ring colours. */
         private val RUNNING = Color.parseColor("#9CC2FF") // bright chrome blue
         private val PAUSED = Ui.WARN
+        private val RECORDING = Color.parseColor("#E53935")
+        private val CLAUDE = Color.parseColor("#FF7A1A") // deep orange: apart from the amber and the red
     }
 }

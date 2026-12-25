@@ -380,7 +380,7 @@ class MainActivity : Activity() {
         const val EXTRA_MACRO = "macro"
         private const val STATE_PAGE = "page"
         val REPO: String get() = GameProfile.current.repoUrl
-        /** This app's screen is the one in front (resumed): the floating ⌂ then goes back to the game. */
+        /** This app's screen is the one in front (resumed): the floating ⇄ then goes back to the game. */
         @Volatile
         var inFront = false
             private set
