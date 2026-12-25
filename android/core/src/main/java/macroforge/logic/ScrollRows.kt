@@ -100,7 +100,8 @@ object ScrollRows {
             // every row of the first screen that should still show, and what shows at its new height
             val still = a.filter { it.y - d > b.first().y - pitch * NEAR }
             val found = still.count { old -> b.any { abs(it.y - (old.y - d)) < pitch * NEAR && same(it.key, old.key) } }
-            if (still.size >= 2 && found >= if (still.size >= 4) still.size - 1 else still.size) fits += d
+            // one of three rows or more may be missed
+            if (still.size >= 2 && found >= if (still.size >= 3) still.size - 1 else still.size) fits += d
         }
         return fits.singleOrNull()
     }
@@ -118,8 +119,8 @@ object ScrollRows {
             val found = b.mapNotNull { row -> a.map { it.y - row.y }.firstOrNull { abs(it - d) < pitch * 0.2 } }
             if (found.size > best.size) best = found
         }
-        // one row may have just come in at the bottom
-        if (best.isEmpty() || best.size < b.size - 1) return null
+        // rows come in at the bottom, and a row can be missed on one of the two screens
+        if (best.isEmpty() || best.size * 2 < minOf(a.size, b.size)) return null
         return best.sorted()[best.size / 2]
     }
 
