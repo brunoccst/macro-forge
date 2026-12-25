@@ -17,6 +17,32 @@ enum class ControlRing {
 }
 
 /**
+ * When the floating buttons fold by themselves: as a macro starts and as Claude takes control. Only
+ * the start folds them, so buttons the user opens afterwards (to press ■) stay open. When both are
+ * over they come back: always after a macro, after Claude alone only if they were open before.
+ */
+class AutoFold {
+    private var macro = false
+    private var busy = false
+    private var reopen = false
+
+    /** The state now; returns true to fold, false to unfold, null to leave the buttons as they are. */
+    fun update(running: Boolean, claude: Boolean, folded: Boolean): Boolean? {
+        val macroStarted = running && !macro
+        macro = running
+        if (running || claude) {
+            val first = !busy
+            if (first) { busy = true; reopen = !folded }
+            if (macroStarted) reopen = true
+            return if (first || macroStarted) true else null
+        }
+        if (!busy) return null
+        busy = false
+        return if (reopen) false else null
+    }
+}
+
+/**
  * Whether Claude is controlling the game through the phone connector: from the start of a call
  * that looks at or touches the screen until [HOLD_MS] after the last one ended (calls come one
  * at a time, with pauses while Claude thinks). Times are passed in, in ms of one monotonic clock.

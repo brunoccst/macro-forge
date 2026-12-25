@@ -77,7 +77,13 @@ storage, usable in macros by name: `found('my_button')`, `tap: my_button`.
 When several apply, the order is recording, paused, macro running, Claude. Claude's ring starts with a call that
 looks at or touches the screen (screenshot, zoom, wake_screen, tap, swipe, back, wait, walk, read_text,
 find_template, save_template, launch_game) and stops 60 seconds after the last one, or at once when the connector
-turns off. Status checks and macro files don't count. Code: `ControlRing.kt`, `ControlsOverlay.kt`, `SpinnerRing.kt`.
+turns off. Status checks and macro files don't count.
+
+The floating buttons fold down to the handle as a macro starts and as Claude takes control. A tap on the handle
+opens them again, for example to press ■, and they stay open. When both are over they come back: always after a
+macro, after Claude alone only if they were open before. Claude's control doesn't fold them during a recording.
+
+Code: `ControlRing.kt`, `ControlsOverlay.kt`, `SpinnerRing.kt`.
 
 ### Recording a run
 

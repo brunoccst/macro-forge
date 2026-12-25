@@ -2,6 +2,7 @@ package macroforge
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -18,6 +19,36 @@ class ControlRingTest {
         assertEquals(ControlRing.RECORDING, ControlRing.of(recording = true, paused = true, running = true, claude = true))
         assertEquals(ControlRing.PAUSED, ControlRing.of(recording = false, paused = true, running = true, claude = true))
         assertEquals(ControlRing.RUNNING, ControlRing.of(recording = false, paused = false, running = true, claude = true))
+    }
+
+    @Test fun buttonsFoldWhenClaudeTakesControlAndStayAsTheUserLeavesThem() {
+        val fold = AutoFold()
+        assertEquals(true, fold.update(running = false, claude = true, folded = false))
+        // the user opens them to press stop: the next call doesn't close them
+        assertNull(fold.update(running = false, claude = true, folded = false))
+        assertEquals(false, fold.update(running = false, claude = false, folded = true))
+    }
+
+    @Test fun buttonsFoldedBeforeClaudeStayFolded() {
+        val fold = AutoFold()
+        assertEquals(true, fold.update(running = false, claude = true, folded = true))
+        assertNull(fold.update(running = false, claude = false, folded = true))
+    }
+
+    @Test fun aMacroEndingWhileClaudeIsInControlLeavesThemFolded() {
+        val fold = AutoFold()
+        assertEquals(true, fold.update(running = false, claude = true, folded = true))
+        assertEquals(true, fold.update(running = true, claude = true, folded = false))
+        assertNull(fold.update(running = false, claude = true, folded = true))
+        assertEquals(false, fold.update(running = false, claude = false, folded = true))
+    }
+
+    @Test fun aMacroAloneFoldsThemAndBringsThemBack() {
+        val fold = AutoFold()
+        assertEquals(true, fold.update(running = true, claude = false, folded = true))
+        assertNull(fold.update(running = true, claude = false, folded = false))
+        assertEquals(false, fold.update(running = false, claude = false, folded = true))
+        assertNull(fold.update(running = false, claude = false, folded = false))
     }
 
     @Test fun claudeIsInControlFromTheCallUntilAMinuteAfterIt() {

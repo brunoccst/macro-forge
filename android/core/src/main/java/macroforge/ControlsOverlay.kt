@@ -95,7 +95,7 @@ class ControlsOverlay(private val service: InputService) {
     /** Folded = only the handle shows (the buttons' window is off screen). */
     private var isFolded = false
     private val listener: () -> Unit = { main.post { refresh() } }
-    private var wasRunning = false
+    private val autoFold = AutoFold()
 
     init {
         picker.addView(android.widget.HorizontalScrollView(service).apply {
@@ -380,12 +380,11 @@ class ControlsOverlay(private val service: InputService) {
     }
 
     private fun refresh() {
-        // fold down to the handle while a macro runs (the buttons would cover the game, and
-        // the macro sees them too); tap the handle to unfold for pause/stop
-        if (Runner.isRunning != wasRunning) {
-            wasRunning = Runner.isRunning
-            setFolded(wasRunning, animate = true)
-        }
+        // fold down to the handle while a macro runs or Claude controls the game (the buttons would
+        // cover the game, and both see them); tap the handle to unfold for pause/stop. Not for Claude
+        // while the user records: ⏹ must stay at hand
+        val claude = PhoneConnector.controlling && !Recorder.isRecording
+        autoFold.update(Runner.isRunning, claude, isFolded)?.let { setFolded(it, animate = true) }
         when (ControlRing.of(Recorder.isRecording, Runner.isPaused, Runner.isRunning, PhoneConnector.controlling)) {
             ControlRing.RECORDING -> ring.set(SpinnerRing.Mode.SPIN, RECORDING)
             ControlRing.PAUSED -> ring.set(SpinnerRing.Mode.STILL, PAUSED)
