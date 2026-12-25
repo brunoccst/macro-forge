@@ -33,6 +33,12 @@ interface GamePlugin {
 
     /** One macro run's plugin steps. */
     interface Run {
+        /**
+         * A macro the user started is about to run (not one run inside another): the plugin may first close what the
+         * game still shows from before, so that the macro finds the screen it expects. Never a blind tap.
+         */
+        fun start(ctx: Context) {}
+
         /** Run the step [action] (one of [actions]); [step] is the macro's step in full. */
         fun run(macro: Macro, action: String, step: Map<String, Any?>)
     }

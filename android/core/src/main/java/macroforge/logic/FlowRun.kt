@@ -51,6 +51,7 @@ class FlowRun(private val scenario: FlowScenario, private val plugin: GamePlugin
         // macro files are read once per run (the macros run inside this one share the lookup)
         if (ctx.findMacro !is MacroCache) ctx.findMacro = MacroCache(ctx.findMacro) { InputService.instance?.let { Scenarios.all(it) } }
         for ((k, v) in ctx.params) vars[k] = FlowScenario.typed(v)
+        if (ctx.depth == 0) game.start(ctx)
         runActions(ctx, list(spec["setup"]))
     }
 
