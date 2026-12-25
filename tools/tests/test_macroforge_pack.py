@@ -194,39 +194,41 @@ def test_the_pack_carries_picture_folders_under_the_name_every_app_reads(tmp_pat
 
 
 def _short(tmp_path):
-    """A base with one shared and one optional option, a data file and a short macro."""
+    """A shared file with one shared and one optional option, and a short macro with data of its own."""
     _game(tmp_path)
-    for d in ("macros/basic", "macro-bases", "data"):
+    for d in ("macros/basic", "macros/shared"):
         (tmp_path / d).mkdir(parents=True)
-    (tmp_path / "macro-bases" / "walk.yaml").write_text(
-        "group: basic\nhow: [x]\nload: data/$name.yaml\n"
+    (tmp_path / "macros" / "shared" / "walk.yaml").write_text(
+        "group: basic\nhow: [x]\n"
         "params:\n  runs: {default: 1, help: shared}\n  color: {optional: true, default: red}\n  last: {default: 2, help: h}\n"
         "handlers:\n  field: [{go: $name}]\n")
-    (tmp_path / "data" / "a.yaml").write_text("# kept\nplace: {words: [on, 'no'], at: [0.5, 1]}\n")
     f = tmp_path / "macros" / "basic" / "a.yaml"
-    f.write_text("name: a\nbase: walk\n")
+    f.write_text("name: a\nshared: walk\n# kept\nplace: {words: [on, 'no'], at: [0.5, 1]}\n")
     return f
 
 
 def test_a_short_macro_is_packed_in_full(tmp_path):
     f = _short(tmp_path)
-    assert mp.check(tmp_path) == []
+    assert mp.check(tmp_path) == [] and list(mp.macros(tmp_path)) == ["a"]
     full = mp.expand(tmp_path, f)
     assert full["handlers"] == {"field": [{"go": "a"}]} and list(full["params"]) == ["runs", "last"]
     # read as the phone reads YAML: on is a word, not a switch
-    assert full["place"] == {"words": ["on", "no"], "at": [0.5, 1]} and "base" not in full and "load" not in full
+    assert full["place"] == {"words": ["on", "no"], "at": [0.5, 1]} and "shared" not in full
     mp.build(tmp_path / "m.zip", tmp_path)
-    packed = zipfile.ZipFile(tmp_path / "m.zip").read("macros/basic/a.yaml").decode()
+    with zipfile.ZipFile(tmp_path / "m.zip") as z:
+        assert not [n for n in z.namelist() if n.startswith("macros/shared/")]
+        packed = z.read("macros/basic/a.yaml").decode()
     import yaml
     assert yaml.safe_load(packed) == full and "&" not in packed
     mp.write_full(tmp_path / "full", tmp_path)
     assert (tmp_path / "full" / "basic" / "a.yaml").read_text(encoding="utf-8") == packed
+    assert not (tmp_path / "full" / "shared").exists()
 
 
 def test_a_short_macro_picks_and_changes_options(tmp_path):
     f = _short(tmp_path)
     f.write_text(
-        "name: a\nbase: walk\noptions: [color]\nwithout: [runs]\ngroup: basic\n"
+        "name: a\nshared: walk\noptions: [color]\nwithout: [runs]\ngroup: basic\n"
         "params:\n  last: {default: 3, help: null}\n  extra: {default: x}\n")
     assert mp.expand(tmp_path, f)["params"] == {"color": {"default": "red"}, "last": {"default": 3}, "extra": {"default": "x"}}
     assert list(mp.expand(tmp_path, f)["params"]) == ["color", "last", "extra"]
@@ -235,16 +237,15 @@ def test_a_short_macro_picks_and_changes_options(tmp_path):
 def test_a_wrong_short_macro_names_the_file(tmp_path):
     f = _short(tmp_path)
     for text, problem in (
-        ("name: a\nbase: nope\n", "macro-bases/nope.yaml: no such file"),
-        ("name: a\nbase: walk\noptions: [runs]\n", "'runs' is not an optional option"),
-        ("name: a\nbase: walk\nwithout: [color]\n", "'color' is not an option every macro"),
-        ("name: a\nbase: walk\nparams: {color: {default: blue}}\n", "list it in options:"),
-        ("name: a\nbase: walk\nplace: 1\n", "'place' is set already"),
-        ("name: b\nbase: walk\n", "data/b.yaml: no such file"),
+        ("name: a\nshared: nope\n", "macros/shared/nope.yaml: no such file"),
+        ("name: a\nshared: walk\noptions: [runs]\n", "'runs' is not an optional option"),
+        ("name: a\nshared: walk\nwithout: [color]\n", "'color' is not an option every macro"),
+        ("name: a\nshared: walk\nparams: {color: {default: blue}}\n", "list it in options:"),
+        ("name: a\noptions: [color]\n", "need a shared:"),
     ):
         f.write_text(text)
         problems = mp.check(tmp_path)
         assert len(problems) == 1 and "macros/basic/a.yaml: " in problems[0] and problem in problems[0], problems
-    f.write_text("name: a\nbase: walk\n")
-    (tmp_path / "data" / "a.yaml").write_text("place: [\n")
-    assert any("data/a.yaml: not valid YAML" in p for p in mp.check(tmp_path))
+    f.write_text("name: a\nshared: walk\n")
+    (tmp_path / "macros" / "shared" / "walk.yaml").write_text("params: [\n")
+    assert any("macros/shared/walk.yaml: not valid YAML" in p for p in mp.check(tmp_path))

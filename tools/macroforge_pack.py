@@ -7,7 +7,8 @@ follows (MacroLibrary.kt).
 Layout of the zip (the same paths the app reads):
 
     game.yaml                         the game profile, as it is
-    macros/<group>/<name>.yaml        the repo's macros/ folder; a macro with base: or load: written out in full
+    macros/<group>/<name>.yaml        the repo's macros/ folder but macros/shared/; a macro with shared:
+                                      written out in full
     templates/common/...              game.yaml pack.common (default templates/common)
     templates/<folder>/...            <pack.folders>/<folder>/templates (default folders/) and the
                                       data files (.yaml) next to that templates folder
@@ -24,8 +25,8 @@ a macro with no steps for the app's "How it works" (``how:``, or a step of game.
     python tools/macroforge_pack.py --root <repo> --check-yaml     (every YAML file of the repo parses)
     python tools/macroforge_pack.py --root <game repo> --expand <dir>   (write every macro in full)
 
-A macro may be written short: ``base:`` names a file of macro-bases/ with what a family of macros
-shares, and ``load:`` puts a data file in. The phone only ever gets the full form (``expand``).
+A macro may be written short: ``shared:`` names a file of macros/shared/ with what a family of macros
+shares. The phone only ever gets the full form (``expand``), and never macros/shared/ itself.
 """
 from __future__ import annotations
 
@@ -51,13 +52,19 @@ def _dirs(root: Path) -> tuple[Path, Path]:
     return root / pack.get("common", "templates/common"), root / pack.get("folders", "folders")
 
 
+def macro_files(root: Path) -> list[Path]:
+    """Every macro file of macros/; the files of macros/shared/ are not macros."""
+    shared = root / SHARED
+    return [f for f in sorted((root / "macros").rglob("*.yaml")) if shared not in f.parents]
+
+
 def pack_files(root: Path) -> dict[str, Path]:
     """Every file of the pack: its path inside the zip -> the file in the repo."""
     common, folders = _dirs(root)
     files: dict[str, Path] = {}
     if (root / GAME).is_file():
         files[GAME] = root / GAME
-    for f in sorted((root / "macros").rglob("*.yaml")):
+    for f in macro_files(root):
         files[f"macros/{f.relative_to(root / 'macros').as_posix()}"] = f
     if common.is_dir():
         for f in sorted(common.rglob("*")):
@@ -105,12 +112,12 @@ class _Dumper(yaml.SafeDumper):
 
 _Dumper.add_representer(str, lambda dumper, s: dumper.represent_scalar("tag:yaml.org,2002:str", s, style='"'))
 
-# where the bases live: outside macros/, so a base is never a macro of its own
-BASES = "macro-bases"
+# what a family of short macros shares: never a macro of its own, never packed
+SHARED = "macros/shared"
 
 
 def _load(f: Path, rel: str) -> dict:
-    """A base or data file of a short macro: a map, or a ValueError naming the file."""
+    """A shared file of short macros: a map, or a ValueError naming the file."""
     if not f.is_file():
         raise ValueError(f"{rel}: no such file")
     try:
@@ -135,7 +142,7 @@ def _named(value, name: str):
 
 def _options(base: dict, spec: dict) -> dict:
     """
-    The options of a macro built on [base], in the base's order: the base's (an `optional: true`
+    The options of a macro built on the shared file [base], in its order: its own (an `optional: true`
     one only when the macro lists it in options:), minus without:, with the macro's params: merged
     in field by field (a field set to null is dropped). The macro's own options come last.
     """
@@ -145,16 +152,16 @@ def _options(base: dict, spec: dict) -> dict:
     without = [str(o) for o in spec.get("without") or []]
     for o in wanted:
         if not (shared.get(o) or {}).get("optional"):
-            raise ValueError(f"options: {o!r} is not an optional option of the base")
+            raise ValueError(f"options: {o!r} is not an optional option of the shared file")
     for o in without:
         if o not in shared or (shared[o] or {}).get("optional"):
-            raise ValueError(f"without: {o!r} is not an option every macro of the base gets")
+            raise ValueError(f"without: {o!r} is not an option every macro of the shared file gets")
     out: dict = {}
     for k, p in shared.items():
         p = dict(p or {})
         if p.pop("optional", False) and k not in wanted:
             if k in own:
-                raise ValueError(f"params: {k!r} is optional in the base: list it in options:")
+                raise ValueError(f"params: {k!r} is optional in the shared file: list it in options:")
             continue
         if k not in without:
             out[k] = p
@@ -166,33 +173,26 @@ def _options(base: dict, spec: dict) -> dict:
 
 def expand(root: Path, f: Path) -> dict | None:
     """
-    The full form of the macro file [f]; None when it is written in full already (no base:, no
-    load:). Raises ValueError naming the file at fault.
+    The full form of the macro file [f]; None when it is written in full already (no shared:).
+    Raises ValueError naming the file at fault.
     """
     text = f.read_text(encoding="utf-8")
     spec = yaml.load(text, Loader=_Loader)
-    if not isinstance(spec, dict) or not ({"base", "load"} & set(spec)):
+    if not isinstance(spec, dict):
         return None
     rel = f.relative_to(root).as_posix()
-    name = str(spec.get("name"))
-    out = dict(spec)
     try:
-        if "base" in spec:
-            at = f"{BASES}/{spec['base']}.yaml"
-            base = _named(_load(root / at, at), name)
-            own = {k: v for k, v in spec.items() if k not in ("base", "options", "without", "params")}
-            out = {**{k: v for k, v in base.items() if k != "params"}, **own}
-            params = _options(base, spec)
-            if params:
-                out["params"] = params
-        elif {"options", "without"} & set(spec):
-            raise ValueError("options: and without: need a base:")
-        loads = out.pop("load", None) or []
-        for path in [loads] if isinstance(loads, str) else loads:
-            for k, v in _load(root / str(path), str(path)).items():
-                if k in out:
-                    raise ValueError(f"load: {path}: {k!r} is set already")
-                out[k] = v
+        if "shared" not in spec:
+            if {"options", "without"} & set(spec):
+                raise ValueError("options: and without: need a shared:")
+            return None
+        at = f"{SHARED}/{spec['shared']}.yaml"
+        base = _named(_load(root / at, at), str(spec.get("name")))
+        own = {k: v for k, v in spec.items() if k not in ("shared", "options", "without", "params")}
+        out = {**{k: v for k, v in base.items() if k != "params"}, **own}
+        params = _options(base, spec)
+        if params:
+            out["params"] = params
     except ValueError as e:
         raise ValueError(f"{rel}: {e}") from None
     return out
@@ -207,7 +207,7 @@ def _text(spec: dict) -> str:
 def macros(root: Path) -> dict[str, tuple[Path, dict]]:
     """Every macro by name: its file and the macro in full (a short one expanded)."""
     out: dict[str, tuple[Path, dict]] = {}
-    for f in sorted((root / "macros").rglob("*.yaml")):
+    for f in macro_files(root):
         spec = expand(root, f)
         if spec is None:
             spec = yaml.safe_load(f.read_text(encoding="utf-8"))
@@ -445,7 +445,7 @@ def check(root: Path) -> list[str]:
         if arc.startswith("templates/") and f.name == "library.yaml":
             lib_problems += _check_template_library(arc, yaml.safe_load(f.read_text(encoding="utf-8")))
     short = []
-    for f in sorted((root / "macros").rglob("*.yaml")):
+    for f in macro_files(root):
         try:
             expand(root, f)
         except ValueError as e:
@@ -567,7 +567,7 @@ def build(out: Path, root: Path, commit: str = "", branch: str = "") -> int:
 
 def write_full(out: Path, root: Path) -> int:
     """Every macro as the pack carries it under [out], laid out like macros/; the number written."""
-    files = sorted((root / "macros").rglob("*.yaml"))
+    files = macro_files(root)
     for f in files:
         to = out / f.relative_to(root / "macros")
         to.parent.mkdir(parents=True, exist_ok=True)
