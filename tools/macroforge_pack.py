@@ -75,7 +75,7 @@ def pack_files(root: Path) -> dict[str, Path]:
     return files
 
 
-class _Loader(yaml.SafeLoader):
+class _Loader(getattr(yaml, "CSafeLoader", yaml.SafeLoader)):  # libyaml when there is one: many times faster
     """
     YAML as the phone reads it (1.2): only true/false are switches, and no sexagesimal numbers or
     dates. A short macro is written out again, so it must be read the way the app would read it.
