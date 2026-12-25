@@ -17,6 +17,7 @@ class ScrollRowsTest {
         private val end = maxOf(0.0, (names.size - 7) * PITCH)
         var at = 0.0
         var drags = 0
+        var tops = 0
         override fun read(): List<ScrollRows.Seen<Int>> = names.indices.mapNotNull { i ->
             val y = 0.15 + i * PITCH - at
             if (y !in 0.11..0.91 || i == hide) null
@@ -48,6 +49,55 @@ class ScrollRowsTest {
             words.take(3) + List(30) { if (it % 2 == 0) "Iron Sword" else "Oak Bow" },
         )
         for ((n, list) in lists.withIndex()) for (seed in 1..30) assertEquals("list $n seed $seed", list, read(Fake(list, seed)))
+    }
+
+    /** A list that moves as dragged, with a scroll bar. */
+    private class Barred(val names: List<String>, seed: Int = 1, val ignoreEvery: Int = 0) : ScrollRows.View<Int> {
+        private val random = Random(seed)
+        private val end = maxOf(0.0, (names.size - 6.75) * PITCH)
+        private var at = 0.0
+        var drags = 0
+        var tops = 0
+        override fun read(): List<ScrollRows.Seen<Int>> = names.indices.mapNotNull { i ->
+            val y = 0.15 + i * PITCH - at
+            if (y !in 0.11..0.91) null else ScrollRows.Seen(names[i], y + random.nextDouble(-0.004, 0.004), i)
+        }
+        override fun scroll(rows: Double) {
+            drags++
+            if (ignoreEvery > 0 && drags % ignoreEvery == 0) return
+            val move = if (rows < 1) rows - random.nextDouble(0.1, 0.2) else rows + random.nextDouble(-0.03, 0.03)
+            at = (at + move * PITCH).coerceIn(0.0, end)
+        }
+        override fun top() { tops++; at = 0.0 }
+        override fun position(): Double? = if (end > 0) at / end else null
+    }
+
+    @Test fun aScrollBarAllowsLongScrollsOverRowsThatLookAlike() {
+        val lists = listOf(
+            List(300) { "Iron Sword" },
+            words + List(100) { "Iron Sword" } + words,
+            words.take(5) + List(14) { "Iron Sword" } + words.takeLast(5),
+            List(9) { "Iron Sword" },
+            List(23) { "Iron Sword" },
+        )
+        for ((n, list) in lists.withIndex()) for (seed in 1..30) {
+            val view = Barred(list, seed)
+            assertEquals("list $n seed $seed", list, ScrollRows.read(view, PITCH, { a: Int, _: Int -> a }, long = 3.0)?.map { it.key })
+            // no list is opened again because a long scroll ran into its end
+            assertEquals("list $n seed $seed", 0, view.tops)
+        }
+        val view = Barred(lists[0])
+        ScrollRows.read(view, PITCH, { a: Int, _: Int -> a }, long = 3.0)
+        // short scrolls alone take about 700
+        assert(view.drags < 160) { "${view.drags} drags" }
+    }
+
+    @Test fun anIgnoredLongDragDoesNotCountRowsTwice() {
+        val list = List(120) { "Iron Sword" }
+        for (seed in 1..20) {
+            val view = Barred(list, seed, ignoreEvery = 4)
+            assertEquals("seed $seed", list, ScrollRows.read(view, PITCH, { a: Int, _: Int -> a }, long = 3.0)?.map { it.key })
+        }
     }
 
     @Test fun aShortListNeedsNoScrolling() {
