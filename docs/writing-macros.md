@@ -253,6 +253,45 @@ Tips for a good template:
 - Never commit full screenshots or crops that show account data (names, IDs, friend codes), and
   no game art beyond what a template needs.
 
+### Short macros: a base and data files
+
+Macros that differ only in a few lines can share the rest. The pack tool writes each of them out in
+full, so the phone gets an ordinary macro and needs no new app.
+
+```yaml
+# macros/basic/walk-north.yaml
+name: walk-north
+base: walk                # reads macro-bases/walk.yaml
+description: Walk north.
+options: [color]          # the base's optional options this macro takes
+without: [repeat]         # shared options of the base it leaves out
+params:
+  speed: {default: 2}     # changes one field of a shared option, or adds an own option
+```
+
+```yaml
+# macro-bases/walk.yaml: never a macro of its own
+group: basic
+params:                   # this order is the order on the options page
+  speed: {default: 1, type: number}
+  color: {optional: true, default: red, choices: [red, blue]}
+  repeat: {default: false, type: bool}
+load: walks/$name.yaml    # the keys of that file are added to the macro
+handlers:
+  field: [{run: $name-step}]
+```
+
+- `$name` anywhere in the base is the macro's `name:`.
+- Any other key in the macro replaces the base's whole key.
+- In `params:`, a field set to `null` is dropped. An option of the macro's own comes after the
+  base's ones. An optional option must be listed in `options:` before `params:` can change it.
+- `load:` takes a path or a list of paths from the repository's top; a macro without a base may use
+  it too. A key that is set twice is an error.
+- These files are read as the phone reads YAML (only `true` and `false` are switches).
+- `--check` reports an unknown base, option or file by name. `--expand <dir>` writes every macro in
+  full, to read or to test.
+- A macro read on the phone is the full form: copy a change made there back into the short files.
+
 ### Test hooks
 
 A param whose name starts with `test_` reaches the macro's logic (`ctx.params`) when whoever

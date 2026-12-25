@@ -7,7 +7,7 @@ follows (MacroLibrary.kt).
 Layout of the zip (the same paths the app reads):
 
     game.yaml                         the game profile, as it is
-    macros/<group>/<name>.yaml        the repo's macros/ folder as it is
+    macros/<group>/<name>.yaml        the repo's macros/ folder; a macro with base: or load: written out in full
     templates/common/...              game.yaml pack.common (default templates/common)
     templates/<folder>/...            <pack.folders>/<folder>/templates (default folders/) and the
                                       data files (.yaml) next to that templates folder
@@ -22,6 +22,10 @@ a macro with no steps for the app's "How it works" (``how:``, or a step of game.
 
     python tools/macroforge_pack.py --root <game repo> -o macros.zip [--commit SHA --branch NAME]
     python tools/macroforge_pack.py --root <repo> --check-yaml     (every YAML file of the repo parses)
+    python tools/macroforge_pack.py --root <game repo> --expand <dir>   (write every macro in full)
+
+A macro may be written short: ``base:`` names a file of macro-bases/ with what a family of macros
+shares, and ``load:`` puts a data file in. The phone only ever gets the full form (``expand``).
 """
 from __future__ import annotations
 
@@ -71,11 +75,142 @@ def pack_files(root: Path) -> dict[str, Path]:
     return files
 
 
+class _Loader(yaml.SafeLoader):
+    """
+    YAML as the phone reads it (1.2): only true/false are switches, and no sexagesimal numbers or
+    dates. A short macro is written out again, so it must be read the way the app would read it.
+    """
+
+
+_Loader.yaml_implicit_resolvers = {
+    first: [(tag, rx) for tag, rx in resolvers if tag.rsplit(":", 1)[1] not in ("bool", "int", "float", "timestamp")]
+    for first, resolvers in yaml.SafeLoader.yaml_implicit_resolvers.items()
+}
+_Loader.add_implicit_resolver("tag:yaml.org,2002:bool", re.compile(r"^(?:true|True|TRUE|false|False|FALSE)$"), list("tTfF"))
+_Loader.add_implicit_resolver("tag:yaml.org,2002:int", re.compile(r"^[-+]?(?:0|[1-9][0-9]*)$"), list("-+0123456789"))
+_Loader.add_implicit_resolver(
+    "tag:yaml.org,2002:float",
+    re.compile(r"^(?:[-+]?(?:\.[0-9]+|[0-9]+(?:\.[0-9]*)?)(?:[eE][-+]?[0-9]+)?|[-+]?\.(?:inf|Inf|INF)|\.(?:nan|NaN|NAN))$"),
+    list("-+0123456789."))
+# PyYAML reads 1e5 as text unless the constructor is told it is a float
+_Loader.add_constructor("tag:yaml.org,2002:float", lambda loader, node: float(node.value.lower().replace(".inf", "inf").replace(".nan", "nan")))
+
+
+class _Dumper(yaml.SafeDumper):
+    """Writes a full macro: every text quoted (no reader can take it for anything else), no anchors."""
+
+    def ignore_aliases(self, data):
+        return True
+
+
+_Dumper.add_representer(str, lambda dumper, s: dumper.represent_scalar("tag:yaml.org,2002:str", s, style='"'))
+
+# where the bases live: outside macros/, so a base is never a macro of its own
+BASES = "macro-bases"
+
+
+def _load(f: Path, rel: str) -> dict:
+    """A base or data file of a short macro: a map, or a ValueError naming the file."""
+    if not f.is_file():
+        raise ValueError(f"{rel}: no such file")
+    try:
+        data = yaml.load(f.read_text(encoding="utf-8"), Loader=_Loader)
+    except (yaml.YAMLError, UnicodeDecodeError) as e:
+        raise ValueError(f"{rel}: not valid YAML: {' '.join(str(e).split())}") from None
+    if not isinstance(data, dict):
+        raise ValueError(f"{rel}: must be a map")
+    return data
+
+
+def _named(value, name: str):
+    """[value] with $name in every text replaced by the macro's name."""
+    if isinstance(value, str):
+        return value.replace("$name", name)
+    if isinstance(value, list):
+        return [_named(v, name) for v in value]
+    if isinstance(value, dict):
+        return {k: _named(v, name) for k, v in value.items()}
+    return value
+
+
+def _options(base: dict, spec: dict) -> dict:
+    """
+    The options of a macro built on [base], in the base's order: the base's (an `optional: true`
+    one only when the macro lists it in options:), minus without:, with the macro's params: merged
+    in field by field (a field set to null is dropped). The macro's own options come last.
+    """
+    shared = base.get("params") or {}
+    own = spec.get("params") or {}
+    wanted = [str(o) for o in spec.get("options") or []]
+    without = [str(o) for o in spec.get("without") or []]
+    for o in wanted:
+        if not (shared.get(o) or {}).get("optional"):
+            raise ValueError(f"options: {o!r} is not an optional option of the base")
+    for o in without:
+        if o not in shared or (shared[o] or {}).get("optional"):
+            raise ValueError(f"without: {o!r} is not an option every macro of the base gets")
+    out: dict = {}
+    for k, p in shared.items():
+        p = dict(p or {})
+        if p.pop("optional", False) and k not in wanted:
+            if k in own:
+                raise ValueError(f"params: {k!r} is optional in the base: list it in options:")
+            continue
+        if k not in without:
+            out[k] = p
+    for k, p in own.items():
+        merged = {**out[k], **p} if k in out and isinstance(p, dict) else p
+        out[k] = {f: v for f, v in merged.items() if v is not None} if isinstance(merged, dict) else merged
+    return out
+
+
+def expand(root: Path, f: Path) -> dict | None:
+    """
+    The full form of the macro file [f]; None when it is written in full already (no base:, no
+    load:). Raises ValueError naming the file at fault.
+    """
+    text = f.read_text(encoding="utf-8")
+    spec = yaml.load(text, Loader=_Loader)
+    if not isinstance(spec, dict) or not ({"base", "load"} & set(spec)):
+        return None
+    rel = f.relative_to(root).as_posix()
+    name = str(spec.get("name"))
+    out = dict(spec)
+    try:
+        if "base" in spec:
+            at = f"{BASES}/{spec['base']}.yaml"
+            base = _named(_load(root / at, at), name)
+            own = {k: v for k, v in spec.items() if k not in ("base", "options", "without", "params")}
+            out = {**{k: v for k, v in base.items() if k != "params"}, **own}
+            params = _options(base, spec)
+            if params:
+                out["params"] = params
+        elif {"options", "without"} & set(spec):
+            raise ValueError("options: and without: need a base:")
+        loads = out.pop("load", None) or []
+        for path in [loads] if isinstance(loads, str) else loads:
+            for k, v in _load(root / str(path), str(path)).items():
+                if k in out:
+                    raise ValueError(f"load: {path}: {k!r} is set already")
+                out[k] = v
+    except ValueError as e:
+        raise ValueError(f"{rel}: {e}") from None
+    return out
+
+
+def _text(spec: dict) -> str:
+    """A full macro as the pack holds it (`picture_folders:` under its old name, see _for_the_phone)."""
+    spec = {("templates" if k == "picture_folders" else k): v for k, v in spec.items()}
+    return yaml.dump(spec, Dumper=_Dumper, sort_keys=False, allow_unicode=True, width=10_000, default_flow_style=None)
+
+
 def macros(root: Path) -> dict[str, tuple[Path, dict]]:
-    """Every macro by name: its file and its parsed YAML."""
+    """Every macro by name: its file and the macro in full (a short one expanded)."""
     out: dict[str, tuple[Path, dict]] = {}
     for f in sorted((root / "macros").rglob("*.yaml")):
-        spec = yaml.safe_load(f.read_text(encoding="utf-8"))
+        spec = expand(root, f)
+        if spec is None:
+            spec = yaml.safe_load(f.read_text(encoding="utf-8"))
         if not isinstance(spec, dict) or "name" not in spec:
             raise ValueError(f"{f}: not a macro (no name)")
         if spec["name"] in out:
@@ -309,6 +444,14 @@ def check(root: Path) -> list[str]:
     for arc, f in files.items():
         if arc.startswith("templates/") and f.name == "library.yaml":
             lib_problems += _check_template_library(arc, yaml.safe_load(f.read_text(encoding="utf-8")))
+    short = []
+    for f in sorted((root / "macros").rglob("*.yaml")):
+        try:
+            expand(root, f)
+        except ValueError as e:
+            short.append(str(e))
+    if short:
+        return short + lib_problems  # the other checks need every macro in full
     profile = game(root)
     problems: list[str] = _check_game(profile) + lib_problems
     groups = {g.get("id") for g in profile.get("groups") or [] if isinstance(g, dict)}
@@ -400,6 +543,12 @@ def _for_the_phone(macro: str) -> str:
     return re.sub(r"(?m)^picture_folders:", "templates:", macro)
 
 
+def _packed(root: Path, f: Path) -> str:
+    """The macro file [f] as the pack carries it."""
+    full = expand(root, f)
+    return _for_the_phone(f.read_text(encoding="utf-8")) if full is None else _text(full)
+
+
 def build(out: Path, root: Path, commit: str = "", branch: str = "") -> int:
     """Write the pack to [out]; the number of files in it."""
     problems = check(root)
@@ -409,10 +558,20 @@ def build(out: Path, root: Path, commit: str = "", branch: str = "") -> int:
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
         for arc, f in files.items():
             if arc.startswith("macros/"):
-                z.writestr(arc, _for_the_phone(f.read_text(encoding="utf-8")))
+                z.writestr(arc, _packed(root, f))
             else:
                 z.write(f, arc)
         z.writestr("pack.json", json.dumps({"commit": commit, "branch": branch, "macros": sorted(macros(root))}, indent=1))
+    return len(files)
+
+
+def write_full(out: Path, root: Path) -> int:
+    """Every macro as the pack carries it under [out], laid out like macros/; the number written."""
+    files = sorted((root / "macros").rglob("*.yaml"))
+    for f in files:
+        to = out / f.relative_to(root / "macros")
+        to.parent.mkdir(parents=True, exist_ok=True)
+        to.write_text(_packed(root, f), encoding="utf-8")
     return len(files)
 
 
@@ -424,6 +583,7 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--branch", default="")
     ap.add_argument("--check", action="store_true", help="only check the macros, write nothing")
     ap.add_argument("--check-yaml", action="store_true", help="only check that every YAML file under --root parses")
+    ap.add_argument("--expand", type=Path, metavar="DIR", help="only write every macro in full into DIR")
     a = ap.parse_args(argv)
     root = a.root.resolve()
     if a.check_yaml:
@@ -434,6 +594,9 @@ def main(argv: list[str] | None = None) -> None:
         problems = check(root)
         print("\n".join(problems) or "ok")
         raise SystemExit(1 if problems else 0)
+    if a.expand:
+        print(f"{a.expand}: {write_full(a.expand.resolve(), root)} macros")
+        return
     n = build(a.out, root, a.commit, a.branch)
     print(f"{a.out}: {n} files, {len(macros(root))} macros")
 
