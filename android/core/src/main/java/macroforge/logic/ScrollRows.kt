@@ -8,6 +8,10 @@ import kotlin.math.abs
  * copy is counted once. Every row gets a place in the list: its height on screen plus how far the
  * list has been scrolled. That distance comes from the names when they can only fit one way, and
  * from scrolls shorter than one row when the rows at the bottom look alike.
+ *
+ * With a scroll bar ([View.position]) a long scroll is taken to have moved as far as asked, which
+ * needs a list that moves exactly as dragged: the names must agree at that distance, and the bar says
+ * the list did not stop at its end. It scrolls short first, to see how far the bar goes, and near the end.
  */
 object ScrollRows {
     /** One whole row on screen: the text it is told apart by, its centre's height and what was read of it. */
@@ -20,6 +24,11 @@ object ScrollRows {
         fun scroll(rows: Double)
         /** Return to the list's first screen. */
         fun top()
+        /**
+         * Where the list's scroll bar stood at the last [read]: 0 at the list's top, 1 at its end;
+         * null when the list has none that can be read.
+         */
+        fun position(): Double? = null
     }
 
     /** A long scroll, in rows. */
@@ -61,18 +70,42 @@ object ScrollRows {
         val rows = screen.toMutableList()
         var offset = 0.0
         var still = 0
+        var bar = if (long > 0) view.position() else null
+        // how much of the bar one long scroll covers; unknown until a scroll moved, so the first is short
+        var stride = 1.0
+        // a bar that can no longer be read (something is drawn over it): short scrolls from there on
+        var lost = false
         for (step in 1..MAX_STEPS) {
             if (screen.isEmpty()) return finish(rows, pitch, tallest, log)
-            val far = long > 0 && rows.size >= 2 && !same(rows[rows.size - 1].key, rows[rows.size - 2].key)
+            val at = bar
+            // by the bar: long while two more long scrolls stay clear of the end. Without one: long
+            // while the names at the bottom differ
+            val far = long > 0 && !lost && if (at != null) at + 2 * stride < END
+                else rows.size >= 2 && !same(rows[rows.size - 1].key, rows[rows.size - 2].key)
             view.scroll(if (far) long else SHORT)
             val next = view.read()
             if (next.isEmpty()) { log("no row was read after a scroll"); return null }
-            val move = (if (far) longMove(screen, next, pitch, long, same) else shortMove(screen, next, pitch))
-                ?: run { log("the screens don't join: ${screen.joinToString("|") { it.key }} then ${next.joinToString("|") { it.key }}"); return null }
+            val now = if (at != null) view.position() else null
+            if (at != null && now == null) {
+                if (far) { log("the scroll bar was lost after a long scroll"); return null }
+                lost = true
+            }
+            bar = now
+            val move = if (far && at != null && now != null) {
+                if (abs(now - at) < BAR_STILL && now < END) 0.0 // the drag was ignored
+                else {
+                    if (now >= END) { log("a long scroll may have stopped at the list's end"); return null }
+                    movedAsAsked(screen, next, pitch, long, same)
+                }
+            } else if (far) longMove(screen, next, pitch, long, same) else shortMove(screen, next, pitch)
+            if (move == null) { log("the screens don't join: ${screen.joinToString("|") { it.key }} then ${next.joinToString("|") { it.key }}"); return null }
             if (abs(move) < pitch * STILL) {
                 // a drag the game ignored looks like the end: only a second one in a row is the end
                 if (++still == 2) return finish(rows, pitch, tallest, log)
-            } else still = 0
+            } else {
+                still = 0
+                if (at != null && now != null) stride = (now - at) / (move / pitch) * long
+            }
             offset += move
             if (!add(rows, next, offset, pitch, merge, same, log)) return null
             // the matched rows say where the screen really is, so small measuring errors don't add up
@@ -90,6 +123,24 @@ object ScrollRows {
     private const val SHARE = 10.0
     private const val MARGIN = 0.02
     private const val STILL = 0.08
+    /** The bar this far down or farther: the list may be at its end. */
+    private const val END = 0.95
+    /** A bar that moved less than this did not move. */
+    private const val BAR_STILL = 0.0005
+    /** How far off the asked distance a row may be found, in rows. */
+    private const val EXACT = 0.15
+
+    /** The distance of a long scroll that moved as asked, when the rows of both screens agree with it. */
+    private fun <T> movedAsAsked(a: List<Seen<T>>, b: List<Seen<T>>, pitch: Double, long: Double, same: (String, String) -> Boolean): Double? {
+        val asked = long * pitch
+        val still = a.filter { it.y - asked > b.first().y - pitch * NEAR }
+        val found = still.mapNotNull { old ->
+            b.firstOrNull { abs(it.y - (old.y - asked)) < pitch * EXACT && same(it.key, old.key) }?.let { old.y - it.y }
+        }
+        // one of three rows or more may be missed
+        if (found.isEmpty() || found.size < if (still.size >= 3) still.size - 1 else still.size) return null
+        return found.sorted()[found.size / 2]
+    }
 
     /**
      * How far the list moved in a long scroll, when the names fit one way, or one way clearly better
