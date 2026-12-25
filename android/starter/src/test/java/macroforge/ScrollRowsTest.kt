@@ -1,0 +1,78 @@
+package macroforge
+
+import macroforge.logic.ScrollRows
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+import kotlin.math.abs
+import kotlin.random.Random
+
+class ScrollRowsTest {
+    /**
+     * A list on a made-up screen: rows 0.12 apart, shown between 0.11 and 0.91. A drag moves a bit
+     * less than asked and the list stops at its end.
+     */
+    private class Fake(val names: List<String>, seed: Int = 1, val ignoreEvery: Int = 0, val hide: Int = -1) : ScrollRows.View<Int> {
+        private val random = Random(seed)
+        private val end = maxOf(0.0, (names.size - 7) * PITCH)
+        var at = 0.0
+        var drags = 0
+        override fun read(): List<ScrollRows.Seen<Int>> = names.indices.mapNotNull { i ->
+            val y = 0.15 + i * PITCH - at
+            if (y !in 0.11..0.91 || i == hide) null
+            else ScrollRows.Seen(names[i], y + random.nextDouble(-0.004, 0.004), i)
+        }
+        override fun scroll(rows: Double) {
+            drags++
+            if (ignoreEvery > 0 && drags % ignoreEvery == 0) return
+            val move = if (rows < 1) (rows - random.nextDouble(0.1, 0.2)) else rows + random.nextDouble(-0.4, 0.6)
+            at = (at + move * PITCH).coerceIn(0.0, end)
+        }
+        override fun top() { at = 0.0 }
+    }
+
+    private fun read(view: Fake) = ScrollRows.read(view, PITCH, { a: Int, _: Int -> a })?.map { it.key }
+
+    private val words = listOf("Apple", "Bread", "Candle", "Drum", "Ember", "Flute", "Glass", "Hammer", "Ink", "Jug", "Kite", "Lamp", "Mirror", "Needle", "Oar", "Pipe", "Quill", "Rope", "Saddle", "Tent")
+
+    @Test fun readsDistinctRowsOnce() {
+        for (seed in 1..50) assertEquals("seed $seed", words, read(Fake(words, seed)))
+    }
+
+    @Test fun countsEveryCopyInARunOfTheSameRow() {
+        val lists = listOf(
+            words.take(5) + List(14) { "Iron Sword" } + words.takeLast(5),
+            words.take(9) + List(11) { "Iron Sword" },
+            List(23) { "Iron Sword" },
+            List(9) { "Iron Sword" },
+            words.take(3) + List(30) { if (it % 2 == 0) "Iron Sword" else "Oak Bow" },
+        )
+        for ((n, list) in lists.withIndex()) for (seed in 1..30) assertEquals("list $n seed $seed", list, read(Fake(list, seed)))
+    }
+
+    @Test fun aShortListNeedsNoScrolling() {
+        assertEquals(words.take(3), read(Fake(words.take(3))))
+        assertEquals(List(7) { "Oak Bow" }, read(Fake(List(7) { "Oak Bow" })))
+        assertEquals(emptyList<String>(), read(Fake(emptyList())))
+    }
+
+    @Test fun anIgnoredDragIsNotTheEnd() {
+        val list = words + List(8) { "Iron Sword" } + words.take(6)
+        for (seed in 1..20) assertEquals("seed $seed", list, read(Fake(list, seed, ignoreEvery = 5)))
+    }
+
+    @Test fun aRowThatIsNeverReadFailsTheList() {
+        assertNull(read(Fake(words, hide = 9)))
+    }
+
+    @Test fun aListThatFitsTwoWaysIsReadWithShortScrolls() {
+        val list = List(6) { listOf("Apple", "Bread") }.flatten() + words.takeLast(4)
+        for (seed in 1..30) {
+            val view = Fake(list, seed)
+            assertEquals("seed $seed", list, read(view))
+            assert(abs(view.at - (list.size - 7) * PITCH) < 1e-9)
+        }
+    }
+
+    private companion object { const val PITCH = 0.12 }
+}
