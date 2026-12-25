@@ -2,8 +2,6 @@ package macroforge.logic
 
 import macroforge.Ocr
 import kotlin.math.abs
-import kotlin.math.floor
-import kotlin.math.roundToInt
 
 /**
  * Reads a scrolled list of evenly spaced rows in which rows may repeat word for word, so that each
@@ -32,17 +30,22 @@ object ScrollRows {
 
     /**
      * Every row of [view]'s list, in order, or null when the screens could not be joined safely.
-     * [pitch] is the height of one row (the unit of [Seen.y]). [merge] combines two reads of one row.
+     * [pitch] is the height of one row (the unit of [Seen.y]), the smallest one where rows differ in
+     * height; [tallest] is the biggest row in pitches. [long] is a long scroll in rows (less than a
+     * screen's rows, with two to spare), or 0 to only scroll short. [merge] combines two reads of one row.
      * A read with long scrolls that doesn't join is done again from the top with short scrolls only.
      */
     fun <T> read(
         view: View<T>, pitch: Double, merge: (T, T) -> T,
         same: (String, String) -> Boolean = ::alike, log: (String) -> Unit = {},
+        long: Double = LONG, tallest: Double = 1.0,
     ): List<Seen<T>>? {
-        pass(view, pitch, merge, same, log, long = true)?.let { return it }
-        log("reading the list again from the top with short scrolls")
-        view.top()
-        return pass(view, pitch, merge, same, log, long = false)
+        if (long > 0) {
+            pass(view, pitch, merge, same, log, long, tallest)?.let { return it }
+            log("reading the list again from the top with short scrolls")
+            view.top()
+        }
+        return pass(view, pitch, merge, same, log, 0.0, tallest)
     }
 
     /** The same row read twice: nearly the same text, with the very same digits ("Chip 1" is not "Chip 3"). */
@@ -51,7 +54,7 @@ object ScrollRows {
 
     private fun <T> pass(
         view: View<T>, pitch: Double, merge: (T, T) -> T,
-        same: (String, String) -> Boolean, log: (String) -> Unit, long: Boolean,
+        same: (String, String) -> Boolean, log: (String) -> Unit, long: Double, tallest: Double,
     ): List<Seen<T>>? {
         var screen = view.read()
         // place in the list -> row; a row's y there is its place
@@ -59,16 +62,16 @@ object ScrollRows {
         var offset = 0.0
         var still = 0
         for (step in 1..MAX_STEPS) {
-            if (screen.isEmpty()) return finish(rows, pitch, log)
-            val far = long && rows.size >= 2 && !same(rows[rows.size - 1].key, rows[rows.size - 2].key)
-            view.scroll(if (far) LONG else SHORT)
+            if (screen.isEmpty()) return finish(rows, pitch, tallest, log)
+            val far = long > 0 && rows.size >= 2 && !same(rows[rows.size - 1].key, rows[rows.size - 2].key)
+            view.scroll(if (far) long else SHORT)
             val next = view.read()
             if (next.isEmpty()) { log("no row was read after a scroll"); return null }
-            val move = (if (far) longMove(screen, next, pitch, same) else shortMove(screen, next, pitch))
+            val move = (if (far) longMove(screen, next, pitch, long, same) else shortMove(screen, next, pitch))
                 ?: run { log("the screens don't join: ${screen.joinToString("|") { it.key }} then ${next.joinToString("|") { it.key }}"); return null }
             if (abs(move) < pitch * STILL) {
                 // a drag the game ignored looks like the end: only a second one in a row is the end
-                if (++still == 2) return finish(rows, pitch, log)
+                if (++still == 2) return finish(rows, pitch, tallest, log)
             } else still = 0
             offset += move
             if (!add(rows, next, offset, pitch, merge, same, log)) return null
@@ -86,12 +89,12 @@ object ScrollRows {
     private const val STILL = 0.08
 
     /** How far the list moved in a long scroll, when the names fit exactly one way. */
-    private fun <T> longMove(a: List<Seen<T>>, b: List<Seen<T>>, pitch: Double, same: (String, String) -> Boolean): Double? {
+    private fun <T> longMove(a: List<Seen<T>>, b: List<Seen<T>>, pitch: Double, long: Double, same: (String, String) -> Boolean): Double? {
         val tried = ArrayList<Double>()
         val fits = ArrayList<Double>()
         for (x in a) for (y in b) {
             val d = x.y - y.y
-            if (d < -pitch * STILL || d > pitch * (LONG + 2) || !same(x.key, y.key)) continue
+            if (d < -pitch * STILL || d > pitch * (long + 2) || !same(x.key, y.key)) continue
             if (tried.any { abs(it - d) < pitch * NEAR }) continue
             tried += d
             // every row of the first screen that should still show, and what shows at its new height
@@ -102,15 +105,22 @@ object ScrollRows {
         return fits.singleOrNull()
     }
 
-    /** How far the list moved in a short scroll: less than one row, so the rows' heights alone tell. */
+    /**
+     * How far the list moved in a short scroll: less than one row, so the rows' heights alone tell.
+     * It is the distance under one row at which the most rows of [b] were already on screen in [a].
+     */
     private fun <T> shortMove(a: List<Seen<T>>, b: List<Seen<T>>, pitch: Double): Double? {
-        val moves = b.map { row ->
-            val d = (a.first().y - row.y) / pitch
-            // the part of a row, between just under zero and just under one
-            (d - floor(d + 0.15)) * pitch
-        }.sorted()
-        val move = moves[moves.size / 2]
-        return if (moves.count { abs(it - move) < pitch * 0.2 } * 2 > moves.size) move else null
+        var best: List<Double> = emptyList()
+        for (x in a) for (y in b) {
+            val d = x.y - y.y
+            if (d < -pitch * 0.15 || d > pitch * 0.85) continue
+            // for every row of the new screen, the distance to a row of the old one that agrees with d
+            val found = b.mapNotNull { row -> a.map { it.y - row.y }.firstOrNull { abs(it - d) < pitch * 0.2 } }
+            if (found.size > best.size) best = found
+        }
+        // one row may have just come in at the bottom
+        if (best.isEmpty() || best.size < b.size - 1) return null
+        return best.sorted()[best.size / 2]
     }
 
     /** Put [screen]'s rows at their places. False when what is there does not fit what was read before. */
@@ -135,9 +145,10 @@ object ScrollRows {
     }
 
     /** The rows, when their places leave no gap and no two share one. */
-    private fun <T> finish(rows: List<Seen<T>>, pitch: Double, log: (String) -> Unit): List<Seen<T>>? {
+    private fun <T> finish(rows: List<Seen<T>>, pitch: Double, tallest: Double, log: (String) -> Unit): List<Seen<T>>? {
         for ((a, b) in rows.zipWithNext()) {
-            if (((b.y - a.y) / pitch).roundToInt() != 1) {
+            val apart = (b.y - a.y) / pitch
+            if (apart < 0.5 || apart >= tallest + 0.5) {
                 log("rows are missing or doubled between '${a.key}' and '${b.key}'")
                 return null
             }

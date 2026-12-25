@@ -74,5 +74,21 @@ class ScrollRowsTest {
         }
     }
 
+    @Test fun readsRowsOfUnequalHeightsWithShortScrolls() {
+        val heights = listOf(0.20, 0.35, 0.35, 0.22, 0.40, 0.20, 0.20, 0.30, 0.25, 0.25)
+        val tops = heights.runningFold(0.15) { at, h -> at + h }
+        var at = 0.0
+        val view = object : ScrollRows.View<Int> {
+            override fun read() = heights.indices.mapNotNull { i ->
+                val y = tops[i] - at
+                if (y !in 0.11..0.91) null else ScrollRows.Seen("card ${i / 2}", y, i)
+            }
+            override fun scroll(rows: Double) { at = (at + (rows - 0.1) * 0.2).coerceAtMost(tops.last() - 0.9) }
+            override fun top() { at = 0.0 }
+        }
+        val read = ScrollRows.read(view, 0.2, { a: Int, _: Int -> a }, long = 0.0, tallest = 2.0)
+        assertEquals(heights.indices.toList(), read?.map { it.value })
+    }
+
     private companion object { const val PITCH = 0.12 }
 }
