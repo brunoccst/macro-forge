@@ -192,6 +192,10 @@ user's relay, a small Cloudflare Worker on their own account ([relay/README.md](
   disagreed, "999+" when the screen stops counting there (the amount is then the least it can be).
   The macro's page shows them with a search box, `read_list` reads them for Claude
   without the game, and other steps ask `SavedLists.amount` (null = unknown, never zero).
+- `logic/ScrollRows.kt`: reads a scrolled list of evenly spaced rows where rows may repeat word for
+  word, counting every copy. A long scroll is joined by the names when they fit only one way; rows
+  that look alike are passed with scrolls shorter than one row, so their heights say how far the
+  list moved. A list that leaves a gap is not returned.
 - `StuckShots.kt`: when a macro gets stuck, fails with an error or makes a safety stop, the runner
   saves the screen it stopped on (a 1024 px JPEG plus a note: macro, reason, step, last screen) in
   the app's own storage, newest 20 kept. The outcome message names the file and `stuck_screenshot`
