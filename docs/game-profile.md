@@ -87,8 +87,9 @@ steps (`FlowRun.STEPS`: tap, walk, run, leave_ad, ...) know nothing about the ga
 `FlowRun` hands every other step to the plugin that `Entry.PLUGIN` names. The starter's plugin is
 `starter.logic.StarterPlugin` (one example step, `count`). A plugin gives its steps (`actions`), the basic macros they run in code
 (`stepUses`, so outer macros still take over those macros' options), their "How it works" words
-(`explain`) and a fresh `Run` per macro run for its state. A game with only YAML macros uses
-`GamePlugin.None`.
+(`explain`) and a fresh `Run` per macro run for its state. A `Run` can also override `start`, called
+before a macro the user started runs (not one run inside another), to close what the game still shows from
+before. A game with only YAML macros uses `GamePlugin.None`.
 
 ### Rules for code
 
