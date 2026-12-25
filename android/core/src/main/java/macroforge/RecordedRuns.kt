@@ -54,7 +54,7 @@ object RecordedRuns {
         spec["description"] = "Recorded run · ${length(info.seconds)}, ${info.moves} moves"
         spec["group"] = Groups.CUSTOM
         spec["recorded"] = info.name
-        spec["templates"] = battleFolders
+        spec["picture_folders"] = battleFolders
         spec["params"] = linkedMapOf(
             "repeat" to mapOf("default" to 1, "help" to "How many times to play the run in a row."),
             "wait_for_labels" to mapOf("default" to true,

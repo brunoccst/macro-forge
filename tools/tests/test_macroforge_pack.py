@@ -177,3 +177,17 @@ def test_an_option_section_must_be_a_title(tmp_path):
         "name: a\ngroup: basic\nhow: [x]\nparams:\n  ok: {default: 1, section: Test runs}\n"
         "  bad: {default: 1, section: ''}\nunknown: [{wait: 1}]\n")
     assert mp.check(tmp_path) == ["basic/a.yaml: option 'bad' section: must be a section's title"]
+
+
+def test_the_pack_carries_picture_folders_under_the_name_every_app_reads(tmp_path):
+    (tmp_path / "game.yaml").write_text((STARTER / "game.yaml").read_text())
+    d = tmp_path / "macros" / "basic"
+    d.mkdir(parents=True)
+    (d / "a.yaml").write_text("# keeps its comments\nname: a\ngroup: basic\nhow: [x]\ndescription: a\npicture_folders: [common]\nunknown: [{wait: 1}]\n")
+    lib = tmp_path / "templates" / "common"
+    lib.mkdir(parents=True)
+    (lib / "library.yaml").write_text("templates: {}\n")
+    mp.build(tmp_path / "out.zip", tmp_path)
+    with zipfile.ZipFile(tmp_path / "out.zip") as z:
+        text = z.read("macros/basic/a.yaml").decode()
+    assert text.startswith("# keeps its comments") and "\ntemplates: [common]\n" in text and "picture_folders" not in text

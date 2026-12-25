@@ -118,4 +118,9 @@ class RoutineTest {
         assertTrue(Routine.partRun(steps, mapOf("from" to "nope")).error!!.contains("not one of"))
         assertTrue(Routine.partRun(steps, mapOf("from" to "3", "to" to "1")).error!!.contains("after"))
     }
+
+    @Test fun pictureFoldersAreReadUnderTheNewNameAndTheOld() {
+        assertEquals(listOf("shop"), FlowScenario(mapOf("name" to "a", "picture_folders" to listOf("shop")), "a").templateFolders)
+        assertEquals(listOf("shop"), FlowScenario(mapOf("name" to "b", "templates" to listOf("shop")), "b").templateFolders)
+    }
 }

@@ -48,7 +48,7 @@ Macro format
   name: my-macro
   description: ...
   group: farm
-  templates: [grind_battles]          # template folders besides "common" (the user's own are always there)
+  picture_folders: [battle]           # folders of saved screen pictures besides "common" (the user's own are always there)
   params:  {battles: {default: 10, help: "..."}}
   screens: [battle_result, battle_command, field]   # priority order, first match wins
   define_screens: {my_screen: {require: [my_template], reject: [other_template]}}
