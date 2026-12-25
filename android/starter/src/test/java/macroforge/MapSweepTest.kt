@@ -85,10 +85,50 @@ class MapSweepTest {
         assertEquals(3, view.starts.size)
     }
 
-    @Test fun aStalledDragThatBeganClearOfEveryLabelIsTheEdge() {
+    @Test fun aStalledDragThatBeganClearOfEveryLabelIsTriedOnceMoreThenItIsTheEdge() {
         val view = StallView(3)
         assertTrue(!MapSweep.pan(view, 0.4, 0.0, emptyList(), safe))
-        assertEquals("one drag only", 1, view.starts.size)
+        assertEquals("two drags only", 2, view.starts.size)
+    }
+
+    /** A view's position after each read that followed a drag, so reading a part twice shows. */
+    private fun positions(map: FakeMap, target: String): Pair<Boolean, List<Point>> {
+        val at = arrayListOf(Point(map.ox, map.oy))
+        val found = MapSweep.explore(map, safe) { read -> at += Point(map.ox, map.oy); read.any { it.text == target } }
+        return found to at.drop(1)
+    }
+
+    @Test fun exploringFindsALabelNextDoorInAFewDrags() {
+        val labels = grid(5.5, 4.5) + ("Near" to Point(3.3, 2.0))
+        val map = FakeMap(5.5, 4.5, 2.0, 1.5, labels)
+        assertTrue(positions(map, "Near").first)
+        assertTrue("drags ${map.drags}", map.drags <= 4)
+    }
+
+    @Test fun exploringReadsEveryLabelAndNoPartTwice() {
+        val labels = grid(5.5, 4.5)
+        val map = FakeMap(5.5, 4.5, 2.0, 1.5, labels)
+        val seen = HashSet<String>()
+        val views = ArrayList<Point>()
+        MapSweep.explore(map, safe) { read -> read.forEach { seen += it.text }; views += Point(map.ox, map.oy); false }
+        assertEquals(labels.map { it.first }.toSet(), seen)
+        for (i in views.indices) for (j in 0 until i)
+            assertTrue("view $i is view $j again", Math.abs(views[i].x - views[j].x) > 0.1 || Math.abs(views[i].y - views[j].y) > 0.1)
+    }
+
+    @Test fun exploringAMapThatNeverMovesEnds() {
+        val map = FakeMap(1.0, 1.0, 0.0, 0.0, grid(1.0, 1.0))
+        assertTrue(!MapSweep.explore(map, safe) { false })
+        assertTrue("drags ${map.drags}", map.drags <= 4 * MapSweep.STARTS_PER_PAN)
+    }
+
+    @Test fun drags_thatDidNotMoveDoNotSkewTheShortPath() {
+        fun drag(dx: Double) = MapSweep.Drag(Point(0.5, 0.5), Point(0.5 + dx, 0.5))
+        // one clean drag, one a label took and one an edge cut short: the clean one tells the gain
+        val short = MapSweep.shortPath(listOf(drag(-0.4), drag(-0.4), drag(-0.4)),
+            listOf(Point(-0.414, 0.0), Point(0.0, 0.0), Point(-0.05, 0.0)), safe)!!
+        assertEquals(1, short.size)
+        assertEquals(-0.464 / 1.035, short[0].to.x - short[0].from.x, 1e-3)
     }
 
     @Test fun dragStartsLeaveARoomForTheWholeDrag() {

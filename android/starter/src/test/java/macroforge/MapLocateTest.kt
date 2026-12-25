@@ -64,4 +64,33 @@ class MapLocateTest {
         assertNull(MapLocate.approach(sim, emptyList(), Point(1.4, 0.9)) { null as String? })
         assertEquals(0, sim.drags)
     }
+
+    @Test fun approachCountsFromAGivenStartWhenNoLabelLocatesTheView() {
+        val sim = Sim(Point(0.0, 0.0))
+        assertNull(MapLocate.approach(sim, emptyList(), Point(1.4, 0.9), start = Point(0.0, 0.0)) { null as String? })
+        assert(sim.drags in 1..3) { "took ${sim.drags} drags" }
+    }
+
+    @Test fun aShiftADragCantMakeIsNotBelieved() {
+        // content can't go sideways, or further than the finger; a shorter shift (an edge) stays
+        assertEquals(Point(-0.414, 0.0), MapLocate.plausible(Point(-1.18, 0.376), Point(-0.4, 0.0)))
+        assertEquals(Point(-0.05, 0.0), MapLocate.plausible(Point(-0.05, 0.0), Point(-0.4, 0.0)))
+        assertNull(MapLocate.plausible(null, Point(-0.4, 0.0)))
+    }
+
+    @Test fun pansCountsTheFewestDrags() {
+        assertEquals(0, MapLocate.pans(Point(0.0, 0.0), Point(0.5, 0.6), Point(0.5, 0.6)))
+        assertEquals(2, MapLocate.pans(Point(0.0, 0.0), Point(1.4, 0.45)))
+    }
+
+    @Test fun aTrackedViewKnowsItsOffsetAlsoWhereNoLabelShows() {
+        val sim = Sim(Point(0.0, 0.0))
+        val view = MapLocate.Tracked(sim, known)
+        view.read()
+        val from = view.offset!!
+        view.drag(Point(0.8, 0.5), Point(0.2, 0.5))
+        assertEquals(from.x - 0.6 * MapLocate.GAIN, view.offset!!.x, 0.01)
+        assertEquals(1, view.drags)
+        assertEquals(from.x, view.startOffset!!.x, 0.01)
+    }
 }
