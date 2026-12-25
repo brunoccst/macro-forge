@@ -10,8 +10,11 @@ Layout of the zip (the same paths the app reads):
     macros/<group>/<name>.yaml        the repo's macros/ folder but macros/shared/; a macro with shared:
                                       written out in full
     templates/common/...              game.yaml pack.common (default templates/common)
-    templates/<folder>/...            <pack.folders>/<folder>/templates (default folders/) and the
-                                      data files (.yaml) next to that templates folder
+    templates/<folder>/...            <pack.folders>/<folder> (default folders/): its pictures, library
+                                      and data files; a folder with a templates/ subfolder gives what is in
+                                      it and the data files (.yaml) next to it
+
+pack.common and pack.folders may lie under macros/: what is in them is never read as a macro.
 
 ``check`` finds what would break a macro on the phone: a YAML file that doesn't parse (any file of
 the pack: macros, template libraries, data files, game.yaml), a malformed template library entry, a duplicate name, a missing
@@ -44,6 +47,8 @@ GAME_KEYS = ("name", "app_name", "tagline", "about", "package", "activity", "app
 
 # data files a template folder keeps next to its templates/ (not code)
 DATA_SUFFIXES = {".yaml", ".yml"}
+# what a template folder without a templates/ subfolder gives the pack
+FOLDER_SUFFIXES = DATA_SUFFIXES | {".png", ".jpg"}
 
 
 def _dirs(root: Path) -> tuple[Path, Path]:
@@ -53,9 +58,9 @@ def _dirs(root: Path) -> tuple[Path, Path]:
 
 
 def macro_files(root: Path) -> list[Path]:
-    """Every macro file of macros/; the files of macros/shared/ are not macros."""
-    shared = root / SHARED
-    return [f for f in sorted((root / "macros").rglob("*.yaml")) if shared not in f.parents]
+    """Every macro file of macros/; the files of macros/shared/ and of the template folders are not macros."""
+    other = {root / SHARED, *_dirs(root)}
+    return [f for f in sorted((root / "macros").rglob("*.yaml")) if not other & set(f.parents)]
 
 
 def pack_files(root: Path) -> dict[str, Path]:
@@ -70,12 +75,16 @@ def pack_files(root: Path) -> dict[str, Path]:
         for f in sorted(common.rglob("*")):
             if f.is_file():
                 files[f"templates/common/{f.relative_to(common).as_posix()}"] = f
-    for scen in sorted(p for p in folders.iterdir() if p.is_dir()) if folders.is_dir() else []:
+    for scen in sorted(p for p in folders.iterdir() if p.is_dir() and p != common) if folders.is_dir() else []:
         tpl = scen / "templates"
-        if tpl.is_dir():
-            for f in sorted(tpl.rglob("*")):
-                if f.is_file():
-                    files[f"templates/{scen.name}/{f.relative_to(tpl).as_posix()}"] = f
+        if not tpl.is_dir():
+            for f in sorted(scen.rglob("*")):
+                if f.is_file() and f.suffix in FOLDER_SUFFIXES:
+                    files[f"templates/{scen.name}/{f.relative_to(scen).as_posix()}"] = f
+            continue
+        for f in sorted(tpl.rglob("*")):
+            if f.is_file():
+                files[f"templates/{scen.name}/{f.relative_to(tpl).as_posix()}"] = f
         for f in sorted(scen.iterdir()):
             if f.is_file() and f.suffix in DATA_SUFFIXES:
                 files[f"templates/{scen.name}/{f.name}"] = f

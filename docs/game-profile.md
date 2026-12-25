@@ -24,7 +24,7 @@ Edit `game.yaml` in the game app's repository. The user never edits it. A new fi
 | `safety.reward_words` | Optional. Words that show the premium currency on screen is a reward being received (a commercial's reward, a login bonus): with one on screen, `premium_words` don't ask. Purchase words and irreversible buttons still do |
 | `groups` | The macro groups in tab order: `id` (a macro's `group:` and its folder in `macros/`), `title`, `icon` (`res/drawable/ic_<icon>.xml`) |
 | `plugin_steps` | The plugin's steps that describe themselves in the app's "How it works": a macro using one needs no `how:` list (checked by `tools/macroforge_pack.py`) |
-| `pack.common`, `pack.folders` | Where the macro pack takes its templates from: the shared folder (default `templates/common`) and the folder of template folders (default `folders`, each `<name>/templates/` plus its `.yaml` data) |
+| `pack.common`, `pack.folders` | Where the macro pack takes its templates from: the shared folder (default `templates/common`) and the folder of template folders (default `folders`). A folder `<name>/` holds its pictures (`.png`, `.jpg`), `library.yaml` and data files; one with a `templates/` subfolder gives what is in it plus the `.yaml` files next to it. Both may lie under `macros/`: what is in them is never read as a macro |
 
 ### Other keys
 

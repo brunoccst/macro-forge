@@ -10,7 +10,8 @@ taps and the connector on; see `docs/android-app.md`). The game repo's own skill
 names its connector and setup guide.
 
 1. Find what is missing: entries in a `library.yaml` with no `file`/`ref` yet. The template
-   folders are the game.yaml `pack.common` folder and `<pack.folders>/<folder>/templates/`
+   folders are the game.yaml `pack.common` folder and `<pack.folders>/<folder>/` (or its
+   `templates/` subfolder, where there is one)
    (see `docs/game-profile.md`). Read each entry's `notes:`.
 2. Get the game onto the screen that shows the element: ask the user, or navigate with the
    connector's `tap`, `swipe`, `walk` and `back`. Take a `screenshot` (its size is in the

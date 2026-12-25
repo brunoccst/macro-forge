@@ -29,6 +29,26 @@ def _game(tmp_path, **extra):
     (tmp_path / "game.yaml").write_text(yaml.safe_dump(profile), encoding="utf-8")
 
 
+def test_template_folders_under_macros(tmp_path):
+    """pack.common and pack.folders under macros/: flat template folders, never read as macros."""
+    _game(tmp_path, pack={"common": "macros/pictures/common", "folders": "macros/pictures"})
+    for rel, text in {
+        "macros/basic/a.yaml": "name: a\ngroup: basic\nhow: [x]\npicture_folders: [menu]\nunknown: [{wait: 1}]\n",
+        "macros/pictures/common/library.yaml": "templates: {}\n",
+        "macros/pictures/menu/library.yaml": "templates: {}\n",
+        "macros/pictures/menu/spots.yaml": "a: 1\n",
+        "macros/pictures/menu/ok.png": "png",
+        "macros/pictures/menu/notes.md": "not packed",
+    }.items():
+        f = tmp_path / rel
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(text, encoding="utf-8")
+    assert mp.check(tmp_path) == []
+    assert sorted(mp.pack_files(tmp_path)) == [
+        "game.yaml", "macros/basic/a.yaml", "templates/common/library.yaml",
+        "templates/menu/library.yaml", "templates/menu/ok.png", "templates/menu/spots.yaml"]
+
+
 def test_unknown_group_and_missing_how(tmp_path):
     _game(tmp_path)
     (tmp_path / "macros" / "raid").mkdir(parents=True)
