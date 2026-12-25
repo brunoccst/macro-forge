@@ -27,6 +27,9 @@ import kotlin.math.abs
  * the state ([ControlRing]): none = idle, an arc spinning round the badge = running (chrome blue),
  * recording (red) or Claude controlling the game (orange), a steady amber ring = paused.
  *
+ * Unfolded, the buttons stay on the screen in either orientation: on a short screen they form
+ * columns, the picker's list gets the height that is left, and a handle too low for them moves up.
+ *
  * It sits on the screen edge, away from the game's buttons; macros that tap
  * near it could hit it, so move it if it's in the way.
  */
@@ -40,7 +43,13 @@ class ControlsOverlay(private val service: InputService) {
      * window sits right under it and is only on screen while unfolded (its size changes with
      * the macro's name and the picker, and the buttons slide down out of the badge).
      */
-    private val handleRoot = LinearLayout(service).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.END }
+    private val handleRoot = object : LinearLayout(service) {
+        /** The screen turned: put the handle and the buttons back on it. */
+        override fun onConfigurationChanged(newConfig: android.content.res.Configuration?) {
+            super.onConfigurationChanged(newConfig)
+            post { backOnScreen() }
+        }
+    }.apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.END }
     private val root = LinearLayout(service).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.END }
     private val buttons = LinearLayout(service).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.END }
     /** The state ring drawn around the handle's badge. */
@@ -73,6 +82,11 @@ class ControlsOverlay(private val service: InputService) {
     }
     private val pickerTabs = LinearLayout(service).apply { orientation = LinearLayout.HORIZONTAL }
     private val pickerList = LinearLayout(service).apply { orientation = LinearLayout.VERTICAL }
+    /** The list's scroller; its height is set to what the screen leaves ([fit]). */
+    private val pickerScroll = MaxHeightScrollView(service, 0).apply { isVerticalScrollBarEnabled = true }
+    /** The round buttons, in as many columns as the screen's height asks for. */
+    private val grid = LinearLayout(service).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.END }
+    private var arranged: Pair<Int, List<View>>? = null
     private val prefs = service.getSharedPreferences("overlay", Context.MODE_PRIVATE)
     private var tab: String = prefs.getString("tab", IN_USE) ?: IN_USE
     private fun windowParams() = WindowManager.LayoutParams(
@@ -102,18 +116,13 @@ class ControlsOverlay(private val service: InputService) {
             isHorizontalScrollBarEnabled = false
             addView(pickerTabs)
         }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-        // the list scrolls on its own: at most about half the screen's height
-        val maxH = (minOf(service.resources.displayMetrics.widthPixels, service.resources.displayMetrics.heightPixels) * 0.55).toInt()
-        picker.addView(MaxHeightScrollView(service, maxH).apply { isVerticalScrollBarEnabled = true; addView(pickerList) },
-            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(4) })
+        // the list scrolls on its own
+        pickerScroll.addView(pickerList)
+        picker.addView(pickerScroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(4) })
         buttons.addView(selected)
         buttons.addView(picker, LinearLayout.LayoutParams(dp(PICKER_W), LinearLayout.LayoutParams.WRAP_CONTENT).apply { gravity = Gravity.END })
-        buttons.addView(playPause)
-        buttons.addView(stop)
-        buttons.addView(restart)
-        buttons.addView(home)
-        buttons.addView(record)
-        buttons.addView(recordStop)
+        buttons.addView(grid)
+        arrange(1)
         handleRoot.addView(handle)
         // the handle's window is sized once, to the handle
         val any = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
@@ -207,6 +216,7 @@ class ControlsOverlay(private val service: InputService) {
     private fun placePanel(slide: Boolean = false) {
         runCatching {
             if (handleRoot.parent == null) return@runCatching // not on screen
+            fit()
             val any = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
             root.measure(any, any)
             params.width = root.measuredWidth
@@ -228,6 +238,75 @@ class ControlsOverlay(private val service: InputService) {
                 })
             }
         }.onFailure { MacroLog.e("could not show the buttons", it) }
+    }
+
+    /** The whole screen's width and height now (they swap when it turns). */
+    private fun screen(): android.graphics.Point {
+        val m = android.util.DisplayMetrics()
+        @Suppress("DEPRECATION") wm.defaultDisplay.getRealMetrics(m)
+        return android.graphics.Point(m.widthPixels, m.heightPixels)
+    }
+
+    /** Size what goes under the handle to the screen: the buttons' columns, or the picker's list. */
+    private fun fit() {
+        val any = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        val picking = picker.visibility == View.VISIBLE
+        grid.visibility = if (picking) View.GONE else View.VISIBLE
+        var pill = 0
+        if (selected.visibility == View.VISIBLE) {
+            selected.measure(any, any)
+            pill = selected.measuredHeight + dp(6)
+        }
+        // the window's y can start below the screen's top (a status bar)
+        val at = IntArray(2)
+        handleRoot.getLocationOnScreen(at)
+        val inset = if (handleRoot.height > 0) (at[1] - handleParams.y).coerceAtLeast(0) else 0
+        var free = screen().y - inset - handleParams.y - handleParams.height
+        val need = pill + if (picking) dp(PICKER_MIN) else dp(ROW)
+        val lift = OverlayFit.lift(need, free, handleParams.y)
+        if (lift > 0) {
+            handleParams.y -= lift
+            free += lift
+            wm.updateViewLayout(handleRoot, handleParams)
+        }
+        if (picking) {
+            pickerScroll.maxH = 0
+            picker.measure(View.MeasureSpec.makeMeasureSpec(dp(PICKER_W), View.MeasureSpec.EXACTLY), any)
+            val screen = screen()
+            val most = (minOf(screen.x, screen.y) * 0.55).toInt()
+            pickerScroll.maxH = (free - pill - picker.measuredHeight).coerceIn(0, most)
+            pickerScroll.requestLayout()
+        } else {
+            arrange(OverlayFit.columns(shownButtons().size, dp(ROW), free - pill))
+        }
+    }
+
+    private fun shownButtons() = listOf(playPause, stop, restart, home, record, recordStop).filter { it.visibility == View.VISIBLE }
+
+    /** Put the buttons that show into rows of [columns]. */
+    private fun arrange(columns: Int) {
+        val shown = shownButtons()
+        if (arranged == columns to shown) return
+        arranged = columns to shown
+        for (v in listOf(playPause, stop, restart, home, record, recordStop)) (v.parent as? android.view.ViewGroup)?.removeView(v)
+        grid.removeAllViews()
+        for (line in shown.chunked(columns)) {
+            val row = LinearLayout(service).apply { orientation = LinearLayout.HORIZONTAL }
+            line.forEachIndexed { i, v ->
+                (v.layoutParams as LinearLayout.LayoutParams).leftMargin = if (i == 0) 0 else dp(8)
+                row.addView(v)
+            }
+            grid.addView(row, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { gravity = Gravity.END })
+        }
+    }
+
+    private fun backOnScreen() {
+        if (handleRoot.parent == null) return
+        val screen = screen()
+        handleParams.x = handleParams.x.coerceIn(0, (screen.x - handleParams.width).coerceAtLeast(0))
+        handleParams.y = handleParams.y.coerceIn(0, (screen.y - handleParams.height).coerceAtLeast(0))
+        runCatching { wm.updateViewLayout(handleRoot, handleParams) }
+        if (!isFolded) placePanel()
     }
 
     private fun start() {
@@ -427,7 +506,8 @@ class ControlsOverlay(private val service: InputService) {
                         }
                     }
                 }
-                MotionEvent.ACTION_UP -> if (!moved) setFolded(!isFolded, animate = true)
+                // dragged: the buttons fit themselves to the new place
+                MotionEvent.ACTION_UP -> if (!moved) setFolded(!isFolded, animate = true) else backOnScreen()
             }
             true
         }
@@ -472,7 +552,7 @@ class ControlsOverlay(private val service: InputService) {
     private fun dp(v: Int) = (v * density).toInt()
 
     /** A ScrollView no taller than [maxH] px (the overlay window sizes itself to its content). */
-    private class MaxHeightScrollView(c: Context, private val maxH: Int) : android.widget.ScrollView(c) {
+    private class MaxHeightScrollView(c: Context, var maxH: Int) : android.widget.ScrollView(c) {
         override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
             val mode = View.MeasureSpec.getMode(heightMeasureSpec)
             val size = View.MeasureSpec.getSize(heightMeasureSpec)
@@ -484,6 +564,10 @@ class ControlsOverlay(private val service: InputService) {
     companion object {
         private const val IN_USE = "in_use"
         private const val PICKER_W = 230
+        /** One round button with its margins, dp. */
+        private const val ROW = 52
+        /** The least height the open picker asks for, dp. */
+        private const val PICKER_MIN = 160
         /** Width of the state ring around the handle, dp. */
         private const val RING = 3
         /** How long the buttons take to slide out of / back into the badge, ms. */

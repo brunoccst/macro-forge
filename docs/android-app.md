@@ -85,6 +85,12 @@ macro, after Claude alone only if they were open before. Claude's control doesn'
 
 Code: `ControlRing.kt`, `ControlsOverlay.kt`, `SpinnerRing.kt`.
 
+### The floating buttons fit the screen
+
+Unfolded, the buttons stay on the screen in landscape and portrait: when one column is too tall they form two or
+more, the picker (which hides the round buttons while open) gets the height that is left, and a handle dragged too
+low moves up. Turning the screen puts them back on it. Code: `OverlayFit.kt`, `ControlsOverlay.kt`.
+
 ### Recording a run
 
 The camera button on the floating buttons (and the connector's `start_recording`) records a run the user plays by hand: touches through the app's own ADB, frames, banner text, map views. See `recording.md`. Code: `Recorder.kt`, `AppAdb.kt`, `TouchLog.kt`, `AdbSetupActivity.kt`, `RecordingActivity.kt`.
