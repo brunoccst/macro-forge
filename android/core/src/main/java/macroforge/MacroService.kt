@@ -218,7 +218,7 @@ class MacroService : Service() {
     /**
      * The user closed the app (swiped it away in recents, or "Close all"): close everything with it,
      * the floating buttons, any running macro, the connector and the screen capture. Sending the app
-     * to the background (⌂, Home, the game in front) removes no task, so it doesn't land here.
+     * to the background (⇄, Home, the game in front) removes no task, so it doesn't land here.
      * Only the main window's task counts: the screen-wake window has a task of its own.
      */
     override fun onTaskRemoved(rootIntent: Intent?) {
