@@ -91,6 +91,8 @@ class FlowRun(private val scenario: FlowScenario, private val plugin: GamePlugin
             "leave_ad" in a -> AdEscape.leave(ctx)
             // the last resort: force-stop the game over the app's ADB; sets `closed`
             "force_close" in a -> vars["closed"] = AdEscape.forceClose(ctx)
+            // a list key over the app's ADB link (ListKeys); sets `pressed`
+            "press_key" in a -> { requireGameInFront(ctx); vars["pressed"] = ListKeys.press(Expr.str(value(ctx, a["press_key"]))) }
             "wait" in a -> ctx.timed("wait") { ctx.wait(num(ctx, a["wait"])) }
             "launch" in a -> ctx.launchApp(Expr.str(value(ctx, a["launch"])))
             "log" in a -> MacroLog.i(text(ctx, a["log"]))
@@ -330,7 +332,7 @@ class FlowRun(private val scenario: FlowScenario, private val plugin: GamePlugin
         /** Steps that never change the screen (the screen's text read before them still holds). */
         private val BOOKKEEPING = setOf("if", "set", "log", "status", "count", "got", "stop", "reset_view")
 
-        val STEPS = setOf("if", "tap", "tap_exact", "drag", "walk", "back", "home", "leave_ad", "force_close", "wait", "launch", "log",
+        val STEPS = setOf("if", "tap", "tap_exact", "drag", "walk", "back", "home", "leave_ad", "force_close", "press_key", "wait", "launch", "log",
             "status", "set", "count", "got", "stop", "repeat", "reset_view", "run", "replay")
     }
 }

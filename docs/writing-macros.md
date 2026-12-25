@@ -68,6 +68,7 @@ Actions (one key each):
 | `back: true`, `wait: s`, `launch: package` | |
 | `home: true`, `leave_ad: true` | Android Home; leave a commercial that won't close (no X, Back ignored): the game's own screen (CLEAR_TOP), which closes the commercial's activity (never tap inside a commercial) |
 | `force_close: true` | the last resort for such a commercial: force-close the game with the app's own ADB link (`am force-stop`, then checks the process is gone); sets `closed`; first saves a screenshot and the screen's text (`stuck_screenshot` lists it). Needs the one-time ADB pairing and Wireless debugging on; if not ready it logs "ADB not ready: ...", sets `closed` false and does nothing else (no swipe, no Home) |
+| `press_key: page_down` | send one list key to the game over the app's own ADB link: `page_up`, `page_down`, `wheel_up` or `wheel_down` (the wheel needs Android 14). No other key can be sent. Sets `pressed`; with ADB not ready it logs why, sets `pressed` false and does nothing. A game may ignore these keys: check that the screen moved |
 | `log: "text {expr}"`, `status: "text {expr}"` | write to the log; `status` also shows on the live log line |
 | `set: {var: expr}`, `count: stat`, `stop: "reason"` | variables, counters, end the run (`stop: "failed: why"` ends it as failed, like getting stuck: see Routines) |
 | `got: "reward text {expr}"` or `got: {item: "Name", n: expr}` | what the macro got (the items a reward text names, "Gold Coin x5"): shown in the outcome message at the end and kept on the Statistics page |
