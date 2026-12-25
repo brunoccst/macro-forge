@@ -282,7 +282,9 @@ handlers:
   field: [{run: $name-step}]
 ```
 
-- `macros/shared/` is not a group: its files are never listed or packed as macros.
+- `macros/shared/` is not a group: its files are never listed or packed as macros. The same goes
+  for game.yaml's `pack.common` and `pack.folders` when they lie under `macros/`
+  ([game-profile.md](game-profile.md)).
 - `$name` anywhere in a shared file is the macro's `name:`.
 - Any other key in the macro replaces the shared file's whole key.
 - In `params:`, a field set to `null` is dropped. An option of the macro's own comes after the
