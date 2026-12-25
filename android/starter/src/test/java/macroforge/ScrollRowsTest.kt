@@ -81,6 +81,12 @@ class ScrollRowsTest {
         assertNull(read(Fake(words, hide = 9)))
     }
 
+    @Test fun namesThatDifferInAFewLettersStillJoinWithLongScrolls() {
+        val kinds = listOf("Sword", "Katana", "Ax", "Lance", "Bow", "Staff", "Fists", "Hammer")
+        val list = kinds.flatMap { listOf("Raise attack at full health ($it)") } + words + kinds.map { "Raise speed at low health ($it)" }
+        for (seed in 1..30) assertEquals("seed $seed", list, read(Fake(list, seed)))
+    }
+
     @Test fun aListThatFitsTwoWaysIsReadWithShortScrolls() {
         val list = List(6) { listOf("Apple", "Bread") }.flatten() + words.takeLast(4)
         for (seed in 1..30) {

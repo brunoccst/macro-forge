@@ -86,12 +86,20 @@ object ScrollRows {
     }
 
     private const val NEAR = 0.4
+    /** A row found again weighs this much more than how alike the names are. */
+    private const val SHARE = 10.0
+    private const val MARGIN = 0.02
     private const val STILL = 0.08
 
-    /** How far the list moved in a long scroll, when the names fit exactly one way. */
+    /**
+     * How far the list moved in a long scroll, when the names fit one way, or one way clearly better
+     * than the others and that way is the one nearest the distance asked for. Names that differ in a
+     * few letters count as the same row, so a wrong distance can fit too, but never as well.
+     */
     private fun <T> longMove(a: List<Seen<T>>, b: List<Seen<T>>, pitch: Double, long: Double, same: (String, String) -> Boolean): Double? {
         val tried = ArrayList<Double>()
-        val fits = ArrayList<Double>()
+        // distance to how well it fits: the share of rows found again, then how alike their names are
+        val fits = ArrayList<Pair<Double, Double>>()
         for (x in a) for (y in b) {
             val d = x.y - y.y
             if (d < -pitch * STILL || d > pitch * (long + 2) || !same(x.key, y.key)) continue
@@ -99,11 +107,18 @@ object ScrollRows {
             tried += d
             // every row of the first screen that should still show, and what shows at its new height
             val still = a.filter { it.y - d > b.first().y - pitch * NEAR }
-            val found = still.count { old -> b.any { abs(it.y - (old.y - d)) < pitch * NEAR && same(it.key, old.key) } }
+            val found = still.mapNotNull { old ->
+                b.firstOrNull { abs(it.y - (old.y - d)) < pitch * NEAR && same(it.key, old.key) }?.let { Ocr.similarity(it.key, old.key) }
+            }
             // one of three rows or more may be missed
-            if (still.size >= 2 && found >= if (still.size >= 3) still.size - 1 else still.size) fits += d
+            if (still.size >= 2 && found.size >= if (still.size >= 3) still.size - 1 else still.size) {
+                fits += d to found.size.toDouble() / still.size * SHARE + found.average()
+            }
         }
-        return fits.singleOrNull()
+        if (fits.size < 2) return fits.singleOrNull()?.first
+        val best = fits.maxByOrNull { it.second }!!
+        val asked = fits.minByOrNull { abs(it.first - long * pitch) }!!
+        return best.first.takeIf { best == asked && fits.all { it == best || best.second - it.second > MARGIN } }
     }
 
     /**
