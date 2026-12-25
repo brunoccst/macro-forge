@@ -61,6 +61,22 @@ class ScrollRowsTest {
         for (seed in 1..20) assertEquals("seed $seed", list, read(Fake(list, seed, ignoreEvery = 5)))
     }
 
+    @Test fun aRowMissedOnSomeScreensIsStillCounted() {
+        val list = words.take(6) + List(9) { "Iron Sword" } + words.takeLast(9)
+        for (seed in 1..30) {
+            val fake = Fake(list, seed)
+            var reads = 0
+            val flaky = object : ScrollRows.View<Int> by fake {
+                override fun read(): List<ScrollRows.Seen<Int>> {
+                    val screen = fake.read()
+                    reads++
+                    return if (reads % 3 == 0 && screen.size > 3) screen.filterIndexed { i, _ -> i != reads % screen.size } else screen
+                }
+            }
+            assertEquals("seed $seed", list, ScrollRows.read(flaky, PITCH, { a: Int, _: Int -> a })?.map { it.key })
+        }
+    }
+
     @Test fun aRowThatIsNeverReadFailsTheList() {
         assertNull(read(Fake(words, hide = 9)))
     }
