@@ -118,7 +118,7 @@ class ScrollRowsTest {
                 override fun read(): List<ScrollRows.Seen<Int>> =
                     view.read().mapIndexed { i, row -> if (i == 0 && view.drags > 0) row.copy(key = "?????") else row }
             }
-            assertEquals("seed $seed", list, ScrollRows.read(misread, PITCH, { a: Int, _: Int -> a }, long = 5.0)?.map { it.key })
+            assertEquals("seed $seed", list, ScrollRows.read(misread, PITCH, { a: Int, _: Int -> a }, long = 4.0)?.map { it.key })
             assertEquals("seed $seed", 0, view.tops)
         }
     }
