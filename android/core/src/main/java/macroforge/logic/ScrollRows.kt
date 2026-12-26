@@ -142,8 +142,8 @@ object ScrollRows {
         val found = still.mapNotNull { old ->
             b.firstOrNull { abs(it.y - (old.y - asked)) < pitch * EXACT && same(it.key, old.key) }?.let { old.y - it.y }
         }
-        // one of three rows or more may be missed
-        if (found.isEmpty() || found.size < if (still.size >= 3) still.size - 1 else still.size) return null
+        // one row may be read wrong: the bar already says the list moved and did not stop at its end
+        if (found.isEmpty() || found.size < still.size - 1) return null
         return found.sorted()[found.size / 2]
     }
 
