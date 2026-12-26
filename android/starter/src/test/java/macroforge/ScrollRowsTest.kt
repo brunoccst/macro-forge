@@ -110,6 +110,19 @@ class ScrollRowsTest {
         assertEquals(1, view.tops)
     }
 
+    @Test fun oneRowReadWrongDoesNotStopALongScroll() {
+        val list = words + words.reversed() + words
+        for (seed in 1..30) {
+            val view = Barred(list, seed)
+            val misread = object : ScrollRows.View<Int> by view {
+                override fun read(): List<ScrollRows.Seen<Int>> =
+                    view.read().mapIndexed { i, row -> if (i == 0 && view.drags > 0) row.copy(key = "?????") else row }
+            }
+            assertEquals("seed $seed", list, ScrollRows.read(misread, PITCH, { a: Int, _: Int -> a }, long = 4.0)?.map { it.key })
+            assertEquals("seed $seed", 0, view.tops)
+        }
+    }
+
     @Test fun anIgnoredLongDragDoesNotCountRowsTwice() {
         val list = List(120) { "Iron Sword" }
         for (seed in 1..20) {
