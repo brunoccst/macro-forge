@@ -52,7 +52,11 @@ class ScrollRowsTest {
     }
 
     /** A list that moves as dragged, with a scroll bar. */
-    private class Barred(val names: List<String>, seed: Int = 1, val ignoreEvery: Int = 0) : ScrollRows.View<Int> {
+    private class Barred(
+        val names: List<String>, seed: Int = 1, val ignoreEvery: Int = 0,
+        /** The bar can't be read beyond this; [told] says whether the reader is told. */
+        val covered: Double = 1.0, val told: Boolean = true,
+    ) : ScrollRows.View<Int> {
         private val random = Random(seed)
         private val end = maxOf(0.0, (names.size - 6.75) * PITCH)
         private var at = 0.0
@@ -69,7 +73,8 @@ class ScrollRowsTest {
             at = (at + move * PITCH).coerceIn(0.0, end)
         }
         override fun top() { tops++; at = 0.0 }
-        override fun position(): Double? = if (end > 0) at / end else null
+        override fun position(): Double? = if (end > 0) (at / end).takeIf { it <= covered } else null
+        override fun reach(): Double = if (told) covered else 1.0
     }
 
     @Test fun aScrollBarAllowsLongScrollsOverRowsThatLookAlike() {
@@ -90,6 +95,19 @@ class ScrollRowsTest {
         ScrollRows.read(view, PITCH, { a: Int, _: Int -> a }, long = 3.0)
         // short scrolls alone take about 700
         assert(view.drags < 160) { "${view.drags} drags" }
+    }
+
+    @Test fun longScrollsStopShortOfABarWhoseFootIsCovered() {
+        val list = words + List(100) { "Iron Sword" } + words
+        for (seed in 1..30) {
+            val view = Barred(list, seed, covered = 0.85)
+            assertEquals("seed $seed", list, ScrollRows.read(view, PITCH, { a: Int, _: Int -> a }, long = 3.0)?.map { it.key })
+            assertEquals("seed $seed", 0, view.tops)
+        }
+        // a reader that is not told scrolls into the cover and starts again from the top
+        val view = Barred(list, covered = 0.85, told = false)
+        assertEquals(list, ScrollRows.read(view, PITCH, { a: Int, _: Int -> a }, long = 3.0)?.map { it.key })
+        assertEquals(1, view.tops)
     }
 
     @Test fun anIgnoredLongDragDoesNotCountRowsTwice() {
