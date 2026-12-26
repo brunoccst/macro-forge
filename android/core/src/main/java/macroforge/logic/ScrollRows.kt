@@ -29,6 +29,11 @@ object ScrollRows {
          * null when the list has none that can be read.
          */
         fun position(): Double? = null
+        /**
+         * The farthest [position] that can still be read: under 1 when something is drawn over the
+         * bar's foot. Long scrolls stop short of it.
+         */
+        fun reach(): Double = 1.0
     }
 
     /** A long scroll, in rows. */
@@ -80,7 +85,7 @@ object ScrollRows {
             val at = bar
             // by the bar: long while two more long scrolls stay clear of the end. Without one: long
             // while the names at the bottom differ
-            val far = long > 0 && !lost && if (at != null) at + 2 * stride < END
+            val far = long > 0 && !lost && if (at != null) at + 2 * stride < minOf(END, view.reach())
                 else rows.size >= 2 && !same(rows[rows.size - 1].key, rows[rows.size - 2].key)
             view.scroll(if (far) long else SHORT)
             val next = view.read()
