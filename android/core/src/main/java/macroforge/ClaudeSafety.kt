@@ -47,8 +47,8 @@ object ClaudeSafety {
         systemWindow && focused && pkg == "com.android.systemui" && height > screenShort / 2
 
     /** The offer on screen that would spend or buy the guarded currency (game.yaml), or null. */
-    fun offer(lines: List<Ocr.Line>): String? =
-        SpendGuard.offer(lines, GameProfile.current.guardedWords, GameProfile.current.rewardWords)
+    fun offer(lines: List<Ocr.Line>, icon: Region? = null): String? =
+        SpendGuard.offer(lines, GameProfile.current.guardedWords, GameProfile.current.rewardWords, icon)
 
     /** Check a tap (or the start of a swipe) at [p], with the text on screen now. */
     fun check(ctx: Context, p: Point): Verdict {
@@ -58,13 +58,13 @@ object ClaudeSafety {
         if (InputService.instance?.shadeOpen() == true) return Verdict.Refuse("Android's notification panel is open, " +
             "so a tap could change the phone's settings; close it with back")
         if (!gameInFront(ctx)) return Verdict.Refuse("${GameProfile.current.name} is not in front (${ctx.foreground ?: "unknown app"}); use launch_game first")
-        return judge(ctx.readText(), p)
+        return judge(ctx.readText(), p, ctx.frame?.let { ctx.guardedPicture(it) })
     }
 
     /** The word checks alone: [lines] is the text on screen, [p] where Claude wants to tap. */
-    fun judge(lines: List<Ocr.Line>, p: Point): Verdict {
+    fun judge(lines: List<Ocr.Line>, p: Point, icon: Region? = null): Verdict {
         if (SpendGuard.backsOut(lines, p)) return Verdict.Ok
-        offer(lines)?.let {
+        offer(lines, icon)?.let {
             return Verdict.Refuse("the screen offers to spend or buy premium currency ('$it'); that is never allowed. " +
                 "Don't try another way: tell the user. Close it with Back or its X", purchase = true)
         }

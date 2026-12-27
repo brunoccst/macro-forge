@@ -210,7 +210,7 @@ class PhoneTools(
 
     /** Is the purchase lock still on? Looks at the screen now ([ctx] refreshed); a black frame keeps it. */
     private fun stillLocked(): Boolean {
-        if (purchaseLock && ctx.frame?.allBlack != true) purchaseLock = ClaudeSafety.offer(ctx.readText()) != null || shopOpen()
+        if (purchaseLock && ctx.frame?.allBlack != true) purchaseLock = ClaudeSafety.offer(ctx.readText(), ctx.frame?.let { ctx.guardedPicture(it) }) != null || shopOpen()
         return purchaseLock
     }
 
@@ -226,7 +226,7 @@ class PhoneTools(
         val button = vision.find(f, game.shopClose) ?: return false
         val r = button.region
         if (p.x !in r.x..(r.x + r.w) || p.y !in r.y..(r.y + r.h)) return false
-        return shopOpen() || ClaudeSafety.offer(ctx.readText()) != null
+        return shopOpen() || ClaudeSafety.offer(ctx.readText(), ctx.frame?.let { ctx.guardedPicture(it) }) != null
     }
 
     private enum class Answer { ALLOWED, DENIED, DEFERRED }

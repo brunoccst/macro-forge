@@ -259,6 +259,11 @@ class Context(
     /** Templates that may be tapped while the shop is open: the free offers, their dialogs, the close button (game.yaml). */
     private val SHOP_SAFE get() = GameProfile.current.shopSafe
 
+    /** Where the guarded currency's picture shows in [frame] (game.yaml guarded_pictures), or null. */
+    fun guardedPicture(frame: Frame): Region? = GameProfile.current.guardedPictures.firstNotNullOfOrNull { name ->
+        if (vision.library.templates[name]?.available == true) vision.find(frame, name)?.region else null
+    }
+
     /**
      * Before every tap. False: the tap is just left out (the app store is in front, where a tap could
      * pay). Throws when the paid shop is open or the screen offers to spend or buy the guarded currency
@@ -274,11 +279,15 @@ class Context(
         if (template != null && template == game.shopClose) return true
         val safe = template != null && template in SHOP_SAFE
         val f = capture.grab() ?: return true
-        val inShop = try { game.shopScreen.isNotEmpty() && vision.find(f, game.shopScreen) != null } finally { f.gray.release() }
+        var icon: Region? = null
+        val inShop = try {
+            icon = guardedPicture(f)
+            game.shopScreen.isNotEmpty() && vision.find(f, game.shopScreen) != null
+        } finally { f.gray.release() }
         if (safe && inShop) return true
-        val lines = if (blind || inShop || safe) readText() else emptyList()
+        val lines = if (blind || inShop || safe || icon != null) readText() else emptyList()
         if (!inShop && at != null && SpendGuard.backsOut(lines, at)) return true
-        val offer = SpendGuard.offer(lines, game.guardedWords, game.rewardWords)
+        val offer = SpendGuard.offer(lines, game.guardedWords, game.rewardWords, icon)
         if (!inShop && offer == null) return true
         MacroLog.i("SAFETY: refused a ${template ?: "blind"} tap on ${if (offer != null) "'$offer'" else "the shop"}")
         lines.firstOrNull { Ocr.norm(it.text) == "cancel" }?.let { input.tap(px(it.center).first, px(it.center).second); Thread.sleep(1500) }

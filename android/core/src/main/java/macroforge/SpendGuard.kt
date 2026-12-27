@@ -1,5 +1,7 @@
 package macroforge
 
+import kotlin.math.abs
+
 /**
  * The one purchase guard: nothing may spend or buy the guarded currency (game.yaml
  * `safety.guarded_words`; without it, `premium_words`), use the paid shop or pay real money.
@@ -19,18 +21,23 @@ object SpendGuard {
     /**
      * The text on screen that offers to spend or buy a [guarded] currency, or null: the game's purchase
      * popup, or a guarded word next to a spending word, or in a box with Cancel / No. A balance in the top
-     * bar and a reward being received ([reward] phrases) are not offers.
+     * bar and a reward being received ([reward] phrases) are not offers. [icon]: where the currency's
+     * picture was found on screen (game.yaml `safety.guarded_pictures`), for a price that names no word.
      */
-    fun offer(lines: List<Ocr.Line>, guarded: List<String>, reward: List<String>): String? {
+    fun offer(lines: List<Ocr.Line>, guarded: List<String>, reward: List<String>, icon: Region? = null): String? {
         lines.firstOrNull { l ->
             val n = Ocr.norm(l.text)
             n == "purchase" || n.startsWith("purchase for") || "remaining purchases" in n
         }?.let { return Ocr.norm(it.text) }
         val words = guarded.map { Ocr.norm(it) }.filter { it.isNotEmpty() }
-        if (words.isEmpty()) return null
         val all = lines.joinToString(" ") { Ocr.norm(it.text) }
         if (reward.map { Ocr.norm(it) }.any { it.isNotEmpty() && it in all }) return null
         val box = lines.any { Ocr.norm(it.text) in DECLINE }
+        // the currency's picture beside a number, on a screen that asks: a price
+        if (icon != null && (box || VERBS.containsMatchIn(all))) lines.firstOrNull {
+            it.text.any(Char::isDigit) && abs(it.center.y - icon.center.y) < 0.04 && abs(it.center.x - icon.center.x) < 0.2
+        }?.let { return "premium currency picture by " + Ocr.norm(it.text) }
+        if (words.isEmpty()) return null
         fun read(from: Double, to: Double) = lines.filter { it.center.y in from..to }
             .sortedWith(compareBy({ it.center.y }, { it.center.x })).joinToString(" ") { Ocr.norm(it.text) }
         for (l in lines.sortedBy { it.center.y }) {

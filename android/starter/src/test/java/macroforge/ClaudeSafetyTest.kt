@@ -36,6 +36,15 @@ class ClaudeSafetyTest {
         assertEquals(ClaudeSafety.Verdict.Ok, ClaudeSafety.judge(listOf(line("Sell", 0.8, 0.85), line("Back", 0.1, 0.9)), Point(0.1, 0.9)))
     }
 
+    @Test fun aPriceWithOnlyThePictureIsRefused() {
+        val icon = Region(0.4, 0.48, 0.03, 0.05)
+        val box = listOf(line("100", 0.48, 0.5), line("Cancel", 0.3, 0.7), line("OK", 0.6, 0.7))
+        assertTrue(ClaudeSafety.judge(box, Point(0.6, 0.7), icon) is ClaudeSafety.Verdict.Refuse)
+        assertEquals(ClaudeSafety.Verdict.Ok, ClaudeSafety.judge(box, Point(0.6, 0.7)))
+        // the picture beside a number on a screen that asks nothing (a reward, a list) passes
+        assertEquals(ClaudeSafety.Verdict.Ok, ClaudeSafety.judge(listOf(line("100", 0.48, 0.5), line("OK", 0.6, 0.7)), Point(0.6, 0.7), icon))
+    }
+
     @Test fun premiumCurrencyAsARewardPasses() {
         // the starter's reward_words: a commercial that gives gems is fine to tap
         val ad = listOf(line("Get 20 Gems for watching!", 0.5, 0.3), line("Reward for Watching Video", 0.5, 0.45), line("Watch Video", 0.6, 0.7))

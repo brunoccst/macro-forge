@@ -35,6 +35,8 @@ data class GameProfile(
     val premiumWords: List<String>,
     /** The currency nothing may spend or buy ([SpendGuard]); [premiumWords] when game.yaml names none (lowercase). */
     val guardedWords: List<String> = premiumWords,
+    /** Templates that show that currency's picture beside a price ([SpendGuard]); one not captured yet is skipped. */
+    val guardedPictures: List<String> = emptyList(),
     /**
      * Words that show the premium currency on screen is a reward being received (a commercial's
      * reward, a login bonus), not spent: with one of them on screen, [premiumWords] don't ask (lowercase).
@@ -178,6 +180,7 @@ data class GameProfile(
                 purchaseWords = list(safety["purchase_words"]).map { it.lowercase() },
                 premiumWords = list(safety["premium_words"]).map { it.lowercase() },
                 guardedWords = list(safety["guarded_words"] ?: safety["premium_words"]).map { it.lowercase() },
+                guardedPictures = list(safety["guarded_pictures"]),
                 rewardWords = list(safety["reward_words"]).map { it.lowercase() },
                 shopScreen = str(safety["shop_screen"]),
                 shopClose = str(safety["shop_close"]),
