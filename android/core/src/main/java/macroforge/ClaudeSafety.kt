@@ -6,10 +6,9 @@ import kotlin.math.abs
  * What Claude may tap. Checked in app code before every tap or swipe Claude asks for, so
  * the rules hold even when Claude misreads a screen:
  *  - only while the game is in front (no other apps, settings, store or browser);
- *  - never on a purchase: Context.tap's purchase guard runs on every Claude tap, and
- *    offers to spend or buy anything are refused here too;
- *  - taps on words that can't be undone (sell, discard, release, ...) or on anything
- *    that mentions premium currency ask the user first.
+ *  - never a purchase with the guarded currency or real money ([SpendGuard]): Context.tap's
+ *    guard runs on every Claude tap, and such offers are refused here too;
+ *  - taps on words that can't be undone (sell, discard, release, ...) ask the user first.
  */
 object ClaudeSafety {
     /** The game's package (game.yaml). */
@@ -21,20 +20,11 @@ object ClaudeSafety {
         data class Confirm(val what: String) : Verdict()
     }
 
-    /** Anywhere on screen: an offer to pay. Never tapped (game.yaml). */
-    private val REFUSE_ANYWHERE get() = GameProfile.current.purchaseWords
-
     /** Near the tap: actions that can't be undone. The user decides. */
     private val RISKY_NEAR = listOf(
-        "sell", "discard", "release", "delete", "dismantle", "exchange", "trade", "reset", "transfer",
-        "convert", "spend", "encounter", "skip story", "data link", "unlink", "log out", "logout", "uninstall",
+        "sell", "discard", "release", "delete", "dismantle", "reset", "transfer",
+        "convert", "encounter", "skip story", "data link", "unlink", "log out", "logout", "uninstall",
     )
-
-    /** Anywhere on screen: premium currency. Taps there need the user's OK (game.yaml). */
-    private val PREMIUM_ANYWHERE get() = GameProfile.current.premiumWords
-
-    /** Anywhere on screen: the premium currency is a reward being received, so it doesn't ask (game.yaml). */
-    private val REWARD_ANYWHERE get() = GameProfile.current.rewardWords
 
     fun gameInFront(ctx: Context): Boolean {
         var fg = ctx.foreground
@@ -56,11 +46,9 @@ object ClaudeSafety {
     fun isShade(systemWindow: Boolean, focused: Boolean, pkg: String?, height: Int, screenShort: Int): Boolean =
         systemWindow && focused && pkg == "com.android.systemui" && height > screenShort / 2
 
-    /** The word on screen that offers a purchase (game.yaml), or null. */
-    fun purchaseWord(lines: List<Ocr.Line>): String? {
-        val all = lines.joinToString(" | ") { Ocr.norm(it.text) } + " "
-        return REFUSE_ANYWHERE.firstOrNull { it in all }
-    }
+    /** The offer on screen that would spend or buy the guarded currency (game.yaml), or null. */
+    fun offer(lines: List<Ocr.Line>): String? =
+        SpendGuard.offer(lines, GameProfile.current.guardedWords, GameProfile.current.rewardWords)
 
     /** Check a tap (or the start of a swipe) at [p], with the text on screen now. */
     fun check(ctx: Context, p: Point): Verdict {
@@ -75,10 +63,10 @@ object ClaudeSafety {
 
     /** The word checks alone: [lines] is the text on screen, [p] where Claude wants to tap. */
     fun judge(lines: List<Ocr.Line>, p: Point): Verdict {
-        val all = lines.joinToString(" | ") { Ocr.norm(it.text) } + " "
-        purchaseWord(lines)?.let {
-            return Verdict.Refuse("the screen offers a purchase ('${it.trim()}'); this app never buys anything. " +
-                "Close it with Back or its X", purchase = true)
+        if (SpendGuard.backsOut(lines, p)) return Verdict.Ok
+        offer(lines)?.let {
+            return Verdict.Refuse("the screen offers to spend or buy premium currency ('$it'); that is never allowed. " +
+                "Don't try another way: tell the user. Close it with Back or its X", purchase = true)
         }
         val near = lines.filter { l ->
             val b = l.box
@@ -89,8 +77,6 @@ object ClaudeSafety {
             val n = " " + Ocr.norm(l.text) + " "
             RISKY_NEAR.firstOrNull { " $it " in n || n.contains(" $it") }?.let { return Verdict.Confirm(l.text.trim()) }
         }
-        if (REWARD_ANYWHERE.any { Ocr.norm(it).let { w -> w.isNotEmpty() && w in all } }) return Verdict.Ok
-        PREMIUM_ANYWHERE.firstOrNull { it in all }?.let { return Verdict.Confirm("a screen that mentions $it") }
         return Verdict.Ok
     }
 }

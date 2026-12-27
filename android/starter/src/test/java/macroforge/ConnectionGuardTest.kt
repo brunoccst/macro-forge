@@ -11,10 +11,10 @@ class ConnectionGuardTest {
     private fun line(text: String) = Ocr.Line(text, Region(0.4, 0.4, 0.1, 0.04))
 
     @Test fun purchaseRefusalsSayTheyArePurchases() {
-        val v = ClaudeSafety.judge(listOf(line("Not enough Gems")), Point(0.1, 0.1))
+        val v = ClaudeSafety.judge(listOf(line("Spend 500 Gems?")), Point(0.1, 0.1))
         assertTrue((v as ClaudeSafety.Verdict.Refuse).purchase)
-        assertEquals("purchase", ClaudeSafety.purchaseWord(listOf(line("Purchase for 500?"))))
-        assertNull(ClaudeSafety.purchaseWord(listOf(line("Quest"), line("Menu"))))
+        assertEquals("purchase for 500", ClaudeSafety.offer(listOf(line("Purchase for 500?"))))
+        assertNull(ClaudeSafety.offer(listOf(line("Quest"), line("Menu"))))
     }
 
     @Test fun onlyTheOpenNotificationPanelCounts() {

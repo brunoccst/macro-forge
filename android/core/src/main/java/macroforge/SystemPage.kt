@@ -134,8 +134,8 @@ class SystemPage(private val a: MainActivity) {
         into.addView(Ui.card(a).apply {
             addView(Ui.text(a,
                 "• Claude can only tap inside ${GameProfile.current.name}.\n" +
-                    "• It never buys anything: purchase screens are refused by the app, not just by Claude.\n" +
-                    "• Taps on things that can't be undone (sell, discard, release, exchange…) or that mention premium currency (${GameProfile.current.claude.premiumExamples}) ask you first, here on the phone.\n" +
+                    "• Nothing spends or buys ${GameProfile.current.claude.premiumExamples}, or pays real money: the app refuses it, for Claude and for macros. There is no way to allow it.\n" +
+                    "• Taps on things that can't be undone (sell, discard, release, reset…) ask you first, here on the phone.\n" +
                     "• The connector is off until you turn it on, and turns itself off after 30 minutes without use unless you chose to keep it on or turned Away mode on. The floating ■ stops what Claude is doing.\n" +
                     "• Screenshots go through your relay to your Claude chat only while Claude uses the phone, and aren't saved on the phone.", 13f))
         })

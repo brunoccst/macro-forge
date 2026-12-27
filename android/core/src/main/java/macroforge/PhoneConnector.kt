@@ -360,7 +360,7 @@ object PhoneConnector {
         McpServer.McpTool("screenshot", "Take a screenshot of the phone (${GameProfile.current.name}, landscape). Coordinates for the other tools are pixels in this image.", emptyMap()),
         McpServer.McpTool("wake_screen", "Turn the phone's screen on if it is off, and say whether the screen and the screen capture work (an all-black screenshot means the screen is off or capture stopped). The other tools also turn the screen on by themselves.", emptyMap()),
         McpServer.McpTool("zoom", "A closer screenshot of one part of the screen, for small text or icons.", mapOf("region" to box()), listOf("region")),
-        McpServer.McpTool("tap", "Tap the screen at (x, y) in screenshot pixels. The app refuses taps on purchase screens (then tap, swipe and walk stay locked until that screen is gone: use back, or tap the shop's X) and asks the user on the phone before risky taps.",
+        McpServer.McpTool("tap", "Tap the screen at (x, y) in screenshot pixels. The app refuses taps that could spend or buy premium currency or pay real money, and nothing can allow them: stop and tell the user (then tap, swipe and walk stay locked until that screen is gone: use back, or tap the shop's X) and asks the user on the phone before risky taps.",
             mapOf("x" to int("x in screenshot pixels"), "y" to int("y in screenshot pixels"), "double" to mapOf("type" to "boolean", "description" to "double tap")), listOf("x", "y")),
         McpServer.McpTool("swipe", "Swipe (drag a finger) from one point to another, in screenshot pixels: scroll lists, pan maps.",
             mapOf("from" to xy("[x, y] start"), "to" to xy("[x, y] end"), "ms" to int("duration, 100-6000, default 450")), listOf("from", "to")),

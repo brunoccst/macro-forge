@@ -78,7 +78,7 @@ The diagram above is the whole flow: the app keeps a WebSocket open to the Worke
   it contains the connector token.
 - New tokens: tap **Make new tokens** in the app, then replace both secrets in the Worker and
   the address in claude.ai. The old ones stop working.
-- The app's own rules still apply to every tap: only inside the game, never on a purchase
-  screen, Allow/Deny on the phone before risky taps. The connector turns itself off after
+- The app's own rules still apply to every tap: only inside the game, never a premium
+  currency or real money purchase, Allow/Deny on the phone before risky taps. The connector turns itself off after
   30 minutes without use (unless "Stay on until I turn it off" or Away mode is on), and the floating ■ stops
   what Claude is doing.

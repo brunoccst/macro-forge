@@ -31,6 +31,8 @@ class GameProfileTest {
 
     @Test fun wordsAreLowercase() {
         assertEquals(listOf("gems"), GameProfile.parse("safety: {premium_words: [Gems]}").premiumWords)
+        assertEquals(listOf("gems"), GameProfile.parse("safety: {premium_words: [Gems]}").guardedWords)
+        assertEquals(listOf("gem"), GameProfile.parse("safety: {premium_words: [Coins], guarded_words: [Gem]}").guardedWords)
     }
 
     @Test fun groupsComeFromTheProfile() {

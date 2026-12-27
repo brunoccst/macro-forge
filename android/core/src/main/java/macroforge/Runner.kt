@@ -249,38 +249,44 @@ class Context(
     fun tap(target: Any) {
         beforeInput()
         val p = point(target)
-        guardPurchases(target as? String, blind = target !is String)
+        if (!guardPurchases(target as? String, blind = target !is String, at = p)) return
         val (x, y) = px(p)
         RunTrail.event("tap", mapOf("x" to round(p.x), "y" to round(p.y), "on" to (target as? String)))
         input.tap(x, y)
     }
 
-    // --- safety: no purchase, ever --------------------------------------------------
+    // --- safety: the purchase guard (SpendGuard) ---------------------------------------
     /** Templates that may be tapped while the shop is open: the free offers, their dialogs, the close button (game.yaml). */
     private val SHOP_SAFE get() = GameProfile.current.shopSafe
 
     /**
-     * Before every tap: if the Shop or a purchase popup is on screen, only [SHOP_SAFE] templates may
-     * be tapped. Anything else (above all a blind tap at a fixed spot) is refused: the macro cancels
-     * the popup, closes the shop and stops. A blind tap also checks the text on screen for a
-     * purchase popup (it covers the shop's title).
+     * Before every tap. False: the tap is just left out (the app store is in front, where a tap could
+     * pay). Throws when the paid shop is open or the screen offers to spend or buy the guarded currency
+     * ([SpendGuard]): the popup is cancelled, the shop closed and the macro stops. A blind tap and a
+     * safe template outside the shop (an OK button) read the screen's text for such an offer.
      */
-    private fun guardPurchases(template: String?, blind: Boolean) {
-        if (template != null && template in SHOP_SAFE) return
-        val f = capture.grab() ?: return
+    private fun guardPurchases(template: String?, blind: Boolean, at: Point? = null): Boolean {
+        if (foreground == SpendGuard.STORE) {
+            MacroLog.i("SAFETY: no tap while the app store is in front")
+            return false
+        }
         val game = GameProfile.current
+        if (template != null && template == game.shopClose) return true
+        val safe = template != null && template in SHOP_SAFE
+        val f = capture.grab() ?: return true
         val inShop = try { game.shopScreen.isNotEmpty() && vision.find(f, game.shopScreen) != null } finally { f.gray.release() }
-        val lines = if (blind || inShop) readText() else emptyList()
-        val norm = lines.map { Ocr.norm(it.text) }
-        val purchase = norm.any { it == "purchase" || it.startsWith("purchase for") || it.contains("remaining purchases") }
-        if (!inShop && !purchase) return
-        MacroLog.i("SAFETY: refused a ${template ?: "blind"} tap on the ${if (purchase) "purchase popup" else "shop"}")
+        if (safe && inShop) return true
+        val lines = if (blind || inShop || safe) readText() else emptyList()
+        if (!inShop && at != null && SpendGuard.backsOut(lines, at)) return true
+        val offer = SpendGuard.offer(lines, game.guardedWords, game.rewardWords)
+        if (!inShop && offer == null) return true
+        MacroLog.i("SAFETY: refused a ${template ?: "blind"} tap on ${if (offer != null) "'$offer'" else "the shop"}")
         lines.firstOrNull { Ocr.norm(it.text) == "cancel" }?.let { input.tap(px(it.center).first, px(it.center).second); Thread.sleep(1500) }
         val g = capture.grab()
         if (g != null) {
             try { if (game.shopClose.isNotEmpty()) vision.find(g, game.shopClose)?.let { m -> val (x, y) = px(m.region.center); input.tap(x, y) } } finally { g.gray.release() }
         }
-        throw StopScenario("safety stop: the shop or a purchase popup was on screen (no tap made there)")
+        throw StopScenario("${SpendGuard.STOP}: the shop or an offer to spend premium currency was on screen (no tap made there)")
     }
 
     /** Press at [start], slide to [end] and keep holding until [durationMs] is up (walking). */
@@ -326,8 +332,9 @@ class Context(
         beforeInput()
         // a tap reads the text on screen for a purchase popup too; a hold or swipe only checks for the shop
         val t0 = System.currentTimeMillis()
-        guardPurchases(null, blind = tap)
+        val allowed = guardPurchases(null, blind = tap)
         lastGuardMs = System.currentTimeMillis() - t0
+        if (!allowed) return HoldResult(0, null, true)
         val total = maxOf(points.last().first, 40L)
         val w = capture.width.toFloat()
         val h = capture.height.toFloat()
@@ -373,7 +380,7 @@ class Context(
     /** Tap exactly at [p] (no jitter): for moving targets aimed at precisely. */
     fun tapExact(p: Point) {
         beforeInput()
-        guardPurchases(null, blind = false)
+        if (!guardPurchases(null, blind = false)) return
         val (x, y) = px(p)
         RunTrail.event("tap", mapOf("x" to round(p.x), "y" to round(p.y), "exact" to true))
         input.tap(x, y)

@@ -169,7 +169,7 @@ class MacroService : Service() {
                     val reason = Runner.run(sub, MacroParams.load(this, step) + InnerParams.scoped(params, step) + given, cap, this, source = source, routine = scenario.name)
                     results += "$step: $reason"
                     if (reason == "stop requested") { routineEnd = reason; break }
-                    if (reason.startsWith("safety stop")) { routineEnd = reason; MacroLog.i("${scenario.name}: safety stop, skipping the remaining steps"); break }
+                    if (reason.startsWith("safety stop") && !reason.startsWith(SpendGuard.STOP)) { routineEnd = reason; MacroLog.i("${scenario.name}: safety stop, skipping the remaining steps"); break }
                     // a step can leave the game on a screen the next steps don't know (a failed one, or one that
                     // stopped early): the game's recovery macro (game.yaml recovery_macro) runs between every pair
                     // of steps, so each starts from the same screen
