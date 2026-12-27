@@ -78,12 +78,19 @@ object PhoneConnector {
         if (!url.startsWith("https://")) { set(State.OFF, "the relay address must start with https://"); return }
         if (MacroService.capture == null) { set(State.OFF, "allow screen capture first (System → Setup)"); return }
         if (!enabled.compareAndSet(false, true)) return
+        ClaudeSettings.setConnectorWanted(app, true)
         lastCall = System.currentTimeMillis()
         retryMs = 2000L
         MacroLog.i("phone connector on")
         connect(app.applicationContext, url, token)
         scheduleIdleCheck(app.applicationContext)
         scheduleAutoUpdate(app.applicationContext)
+    }
+
+    /** The user turned it off: Away mode doesn't bring it back. */
+    fun stopByUser(context: android.content.Context, why: String = "off") {
+        ClaudeSettings.setConnectorWanted(context, false)
+        stopConnector(why)
     }
 
     fun stopConnector(why: String = "off") {
@@ -142,7 +149,8 @@ object PhoneConnector {
         main.postDelayed({
             if (!enabled.get()) return@postDelayed
             val idle = System.currentTimeMillis() - lastCall > IDLE_OFF_MS
-            if (idle && !Runner.isRunning && !ClaudeSettings.keepOn(app)) stopConnector("turned off after 30 minutes without use")
+            if (idle && !Runner.isRunning && !ClaudeSettings.keepOn(app) && !ClaudeSettings.away(app))
+                stopByUser(app, "turned off after 30 minutes without use")
             else scheduleIdleCheck(app)
         }, 60_000L)
     }
@@ -168,7 +176,8 @@ object PhoneConnector {
                         val newer = runCatching { Updater.checkDev(Updater.channel(app)) }.getOrNull()
                         // a build Play Protect blocked waits for the user (System → Updates → Install anyway);
                         // a build that only changed the logic loads its logic pack: no install, nothing to block
-                        if (newer != null && !newer.logicOnly && (newer.version == Updater.blockedVersion(app) || !Updater.canInstall(app))) {
+                        if (newer != null && !newer.logicOnly &&
+                            (ClaudeSettings.away(app) || newer.version == Updater.blockedVersion(app) || !Updater.canInstall(app))) {
                             // nothing: no retry loop of dialogs opening and closing
                         } else if (newer != null && !Runner.isRunning && enabled.get()) {
                             MacroLog.i("auto-update: ${newer.version} from '$branch' (this is ${BuildConfig.VERSION_NAME})")
@@ -287,14 +296,8 @@ object PhoneConnector {
             }
         } catch (s: StopScenario) {
             val why = s.message ?: "stopped"
-            when {
-                why == "stop requested" || stop.get() -> ToolResult("stopped by the user on the phone", isError = true)
-                why.startsWith("safety stop") -> {
-                    main.post { stopConnector(why) }
-                    ToolResult("$why. The phone connector has turned itself off; the user can turn it on again in the app.", isError = true)
-                }
-                else -> ToolResult(why, isError = true)
-            }
+            if (why == "stop requested" || stop.get()) ToolResult("stopped by the user on the phone", isError = true)
+            else ToolResult(why, isError = true)
         } finally {
             if (counted) {
                 control.end(android.os.SystemClock.uptimeMillis())
@@ -320,6 +323,8 @@ object PhoneConnector {
             return ToolResult(if (message.startsWith("installing")) "$message. The connector is offline meanwhile: wait about 90 seconds, then call macro_status to check."
                 else "$message (build ${newer.version} of '$branch')")
         }
+        if (ClaudeSettings.away(app)) return ToolResult("Away mode is on: build ${newer.version} of '$branch' needs an install, which closes " +
+            "the app, so nothing was installed. The user turns Away mode off on System → Claude when they are at the phone.", isError = true)
         if (!Updater.canInstall(app)) {
             main.post { Updater.openInstallPermission(app) }
             return ToolResult("the user must allow \"Install unknown apps\" for ${GameProfile.current.appName} once (the settings page is now open on the phone), then call update_app again", isError = true)
@@ -355,7 +360,7 @@ object PhoneConnector {
         McpServer.McpTool("screenshot", "Take a screenshot of the phone (${GameProfile.current.name}, landscape). Coordinates for the other tools are pixels in this image.", emptyMap()),
         McpServer.McpTool("wake_screen", "Turn the phone's screen on if it is off, and say whether the screen and the screen capture work (an all-black screenshot means the screen is off or capture stopped). The other tools also turn the screen on by themselves.", emptyMap()),
         McpServer.McpTool("zoom", "A closer screenshot of one part of the screen, for small text or icons.", mapOf("region" to box()), listOf("region")),
-        McpServer.McpTool("tap", "Tap the screen at (x, y) in screenshot pixels. The app refuses taps on purchase screens and asks the user on the phone before risky taps.",
+        McpServer.McpTool("tap", "Tap the screen at (x, y) in screenshot pixels. The app refuses taps on purchase screens (then tap, swipe and walk stay locked until that screen is gone: use back, or tap the shop's X) and asks the user on the phone before risky taps.",
             mapOf("x" to int("x in screenshot pixels"), "y" to int("y in screenshot pixels"), "double" to mapOf("type" to "boolean", "description" to "double tap")), listOf("x", "y")),
         McpServer.McpTool("swipe", "Swipe (drag a finger) from one point to another, in screenshot pixels: scroll lists, pan maps.",
             mapOf("from" to xy("[x, y] start"), "to" to xy("[x, y] end"), "ms" to int("duration, 100-6000, default 450")), listOf("from", "to")),
@@ -373,7 +378,7 @@ object PhoneConnector {
             mapOf("name" to str("macro name")), listOf("name")),
         McpServer.McpTool("start_macro", "Start a macro or a routine (its macros one after another); it runs on the phone without you, with the options the user chose for it in the app plus params. Returns at once: follow it with macro_status.",
             mapOf("name" to str("macro name"), "params" to mapOf("type" to "object", "description" to "param values, e.g. {\"battles\": 5}", "additionalProperties" to mapOf("type" to "string"))), listOf("name")),
-        McpServer.McpTool("macro_status", "Whether a macro is running, what it is doing now, why the last one stopped, whether the screen is on and the capture shows it (warns about an all-black capture), news since a Claude last looked (macro outcomes, scheduled runs, answers to Allow/Deny questions; each listed once), and the last log lines.",
+        McpServer.McpTool("macro_status", "Whether a macro is running, what it is doing now, why the last one stopped, the phone's battery, Wi-Fi and Away mode, whether the screen is on and the capture shows it (warns about an all-black capture), news since a Claude last looked (macro outcomes, scheduled runs, answers to Allow/Deny questions; each listed once), and the last log lines.",
             mapOf("lines" to mapOf("type" to "integer", "description" to "how many of the last log lines (default 15, up to 600)"),
                 "find" to str("only log lines containing this text (case ignored)"))),
         McpServer.McpTool("stop_macro", "Stop the running macro.", emptyMap()),

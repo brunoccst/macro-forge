@@ -107,7 +107,9 @@ Nothing to do for logic-only changes: a dev build loads the new logic pack by it
   pack as the pre-release `dev-<branch>` (notes carry `shell:` and `commit:`). A dev build
   follows its branch (`BuildConfig.BRANCH`, normally `main`; System → Updates → *Build to
   follow* lists main and open pull requests' builds): it checks every 3 minutes while the
-  connector is on and idle, on `update_app`, and on *Install the newest build*. When only the
+  connector is on and idle, on `update_app`, and on *Install the newest build*. An unattended
+  update never installs the APK in place of a logic pack that didn't load (it is tried again
+  later), and installs nothing while [Away mode](#away-mode) is on. When only the
   logic changed it loads the logic pack with no install ([The logic pack](#the-logic-pack));
   otherwise it installs the APK. If Play Protect blocks an unattended install, the app taps
   *Got it* (never *Install anyway*) and doesn't retry that version.
@@ -124,6 +126,13 @@ Nothing to do for logic-only changes: a dev build loads the new logic pack by it
   `PROJECT_MEDIA` once from a computer (`adb shell appops set <package> PROJECT_MEDIA allow`):
   Android then answers yes by itself, for every build, until the app is uninstalled. A manual
   install the user starts leaves capture and the connector off until the user turns them on.
+- <a id="away-mode"></a>**Away mode** (System → Claude, off by default), for when nobody can reach the
+  phone: the app installs nothing by itself (logic and macro packs still load), the connector is
+  not turned off for being idle, and after a crash, a restart of the phone or a lost screen
+  capture, capture and the connector come back the way they do after a self-update (at most 3
+  times in 30 minutes, then a notification). Turning capture or the connector off in the app, or
+  closing the app, ends them for good. Android doesn't say who ended a capture, so capture stopped
+  from Android's own screen-sharing button comes back too.
 - **Releases** (`vX.Y.Z`): a GitHub Release with the signed APK. Release builds check for a newer
   release when they open (at most every 6 hours). They don't load logic packs, so stay on dev
   builds to follow `main`. versionCode is derived from the version (1.2.3 → 10203).
@@ -209,10 +218,11 @@ and control the game. A phone has no public address, so the app keeps a WebSocke
 user's relay, a small Cloudflare Worker on their own account ([relay/README.md](../relay/README.md)).
 
 - `PhoneConnector.kt`: the socket (reconnects with backoff), turns itself off after 30 minutes
-  without tool calls, and maps the connector's tools (screenshot, zoom, tap, swipe, back, wait,
+  without tool calls (not in Away mode), and maps the connector's tools (screenshot, zoom, tap, swipe, back, wait,
   walk, read_text, find_template, list_templates, list_macros, read_macro, start_macro,
   macro_status, stop_macro, save_template, save_macro, launch_game, floating_controls,
-  wake_screen, update_app, update_macros, delete_macro, stuck_screenshot, read_list) onto `PhoneTools`. tap
+  wake_screen, update_app, update_macros, delete_macro, stuck_screenshot, read_list) onto `PhoneTools`.
+  `macro_status` also says the battery, Wi-Fi, *Stay on* and *Away mode* (`PhoneState.kt`). tap
   and swipe fold the floating buttons first when their window covers the point.
 - `SavedLists.kt`: named lists that a macro's step reads off the game and saves on the phone
   (in the macro's `MacroStore`): entries with an amount, "?" when unknown, "unsure" when two reads
@@ -233,8 +243,11 @@ user's relay, a small Cloudflare Worker on their own account ([relay/README.md](
   a black frame are refused, and a macro stops after 2 minutes of black.
 - `PhoneTools.kt`: the tools, behind the safety layer (`ClaudeSafety.kt`, enforced in code, not
   just the prompt): taps only while the game is in front; every tap goes through
-  `Context.tap`'s purchase guard; screens offering a purchase are refused (a second attempt
-  turns the connector off); taps on sell/discard/release/exchange/... or on screens naming the
+  `Context.tap`'s purchase guard; screens offering a purchase are refused, and after a refusal
+  tap, swipe and walk stay locked until that screen is gone (back and reading still work, and so
+  does a tap on the shop's close button, found by its picture: game.yaml `shop_close`); nothing is
+  tapped while Android's notification panel is open, and no swipe starts at the very top edge;
+  taps on sell/discard/release/exchange/... or on screens naming the
   premium currency (game.yaml `safety`, except while a `reward_words` phrase shows it is a reward
   being received) ask the user on the phone (`AskOverlay.kt`; after 45 s without an answer,
   because connector tool calls time out at 60 s, the question moves to a notification). Macros run in the background
@@ -269,6 +282,8 @@ a comment, means a new install.
 ## Limits
 
 - Every new screen capture needs the user's yes in Android's own question; see *Back on after a dev self-update* under Updates and releases.
+- Away mode can't bring anything back if taps (accessibility) are off, if the app was closed or force-stopped, or if the phone asks for a PIN.
+- After a phone restart, Android turns Wireless debugging off; recording stays unavailable until the user turns it on.
 - Play Protect can block an unattended install. The app never taps *Install anyway* and doesn't retry that version.
 - Release builds don't load logic packs ([The logic pack](#the-logic-pack)).
 - A connector tool call must finish within 60 s, so macros run in the background and a question to the user moves to a notification after 45 s.

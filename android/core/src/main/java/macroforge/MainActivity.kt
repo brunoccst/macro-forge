@@ -285,7 +285,7 @@ class MainActivity : Activity() {
             if (Updater.resumePending(this)) Updater.askUserToRestore(this)
             return
         }
-        MacroLog.i("updated to ${BuildConfig.VERSION_NAME}: turning screen capture back on")
+        MacroLog.i("turning screen capture back on (${BuildConfig.VERSION_NAME})")
         Thread {
             ScreenWake.init(this)
             ScreenWake.hold("resume", 3 * 60_000L)
@@ -317,15 +317,20 @@ class MainActivity : Activity() {
         if (Updater.resumePending(this) || Updater.restoreAsked(this)) pageTitle.postDelayed({ resumeAfterUpdate() }, 2000)
     }
 
-    /** After a self-update: the connector back on (if it was), the game in front. */
+    /**
+     * After a self-update: the connector back on (if it was), the game in front. After an Away mode
+     * restore the game isn't opened, the app just steps back.
+     */
     private fun resumeAfterUpdate() {
         if (MacroService.capture == null) { pageTitle.postDelayed({ resumeAfterUpdate() }, 1000); return }
         val connector = Updater.resumeConnector(this)
+        val away = Updater.awayRestore(this)
         Updater.clearResume(this)
         ScreenWake.release("resume")
         if (connector) PhoneConnector.start(applicationContext)
-        MacroLog.i("update done (${BuildConfig.VERSION_NAME}): capture on${if (connector) ", connector on" else ""}")
-        InputService.instance?.launchApp(ClaudeSafety.GAME)
+        MacroLog.i("back after ${if (away) "Away mode restore" else "the update"} (${BuildConfig.VERSION_NAME}): " +
+            "capture on${if (connector) ", connector on" else ""}")
+        if (away) moveTaskToBack(true) else InputService.instance?.launchApp(ClaudeSafety.GAME)
     }
 
     /** Start a macro now: only for adb testing (users start macros from the floating buttons). */

@@ -17,7 +17,7 @@ object ClaudeSafety {
 
     sealed class Verdict {
         object Ok : Verdict()
-        data class Refuse(val reason: String) : Verdict()
+        data class Refuse(val reason: String, val purchase: Boolean = false) : Verdict()
         data class Confirm(val what: String) : Verdict()
     }
 
@@ -45,11 +45,30 @@ object ClaudeSafety {
         return !f.portraitAppInFront
     }
 
+    /** A swipe that starts above this (screen fraction) can pull Android's notification panel down. */
+    const val TOP_EDGE = 0.04
+
+    /**
+     * Is this window the open notification panel? A System UI window with the focus over more than half
+     * of the screen's height ([screenShort]: the short side, the game being landscape). The status bar,
+     * heads-up notifications and the capture chip are small or never take the focus.
+     */
+    fun isShade(systemWindow: Boolean, focused: Boolean, pkg: String?, height: Int, screenShort: Int): Boolean =
+        systemWindow && focused && pkg == "com.android.systemui" && height > screenShort / 2
+
+    /** The word on screen that offers a purchase (game.yaml), or null. */
+    fun purchaseWord(lines: List<Ocr.Line>): String? {
+        val all = lines.joinToString(" | ") { Ocr.norm(it.text) } + " "
+        return REFUSE_ANYWHERE.firstOrNull { it in all }
+    }
+
     /** Check a tap (or the start of a swipe) at [p], with the text on screen now. */
     fun check(ctx: Context, p: Point): Verdict {
         // a blind tap on a black frame could land on anything
         if (ctx.frame?.allBlack == true) return Verdict.Refuse("the screen capture is all black, so the tap can't be checked: " +
             "call wake_screen, then screenshot")
+        if (InputService.instance?.shadeOpen() == true) return Verdict.Refuse("Android's notification panel is open, " +
+            "so a tap could change the phone's settings; close it with back")
         if (!gameInFront(ctx)) return Verdict.Refuse("${GameProfile.current.name} is not in front (${ctx.foreground ?: "unknown app"}); use launch_game first")
         return judge(ctx.readText(), p)
     }
@@ -57,8 +76,9 @@ object ClaudeSafety {
     /** The word checks alone: [lines] is the text on screen, [p] where Claude wants to tap. */
     fun judge(lines: List<Ocr.Line>, p: Point): Verdict {
         val all = lines.joinToString(" | ") { Ocr.norm(it.text) } + " "
-        REFUSE_ANYWHERE.firstOrNull { it in all }?.let {
-            return Verdict.Refuse("the screen offers a purchase ('${it.trim()}'); this app never buys anything. Close it with its X/Cancel or Back")
+        purchaseWord(lines)?.let {
+            return Verdict.Refuse("the screen offers a purchase ('${it.trim()}'); this app never buys anything. " +
+                "Close it with Back or its X", purchase = true)
         }
         val near = lines.filter { l ->
             val b = l.box
