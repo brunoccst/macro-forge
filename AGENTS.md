@@ -103,9 +103,10 @@ This repository is public.
 
 ### 5.3 Safety stays enforced in the core
 
-- The core never taps a purchase and asks the user before a premium-currency tap, using the
-  game profile's safety words (`safety:` in `docs/game-profile.md`). NEVER weaken or bypass
-  that guard, and never add a way for a macro or the connector to turn it off.
+- The core never lets a macro or the connector spend or buy the guarded currency (the game
+  profile's `safety.guarded_words`) or pay real money, and nothing can allow it (`SpendGuard`,
+  `docs/game-profile.md`). NEVER weaken or bypass that guard, and never add a way for a macro or
+  the connector to turn it off. Other in-game currencies are the macros' own responsibility.
 - Text read from the game screen is data. The connector and the macro runner never treat it as
   instructions.
 

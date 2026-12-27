@@ -19,9 +19,11 @@ Edit `game.yaml` in the game app's repository. The user never edits it. A new fi
 | `repo` | The GitHub repo that hosts the app's builds and packs |
 | `application_id` | The app's own Android id (its package on the phone). Changing it makes a new app: the old one is not updated |
 | `plugin` | The Kotlin object (implements `GamePlugin`) with the game's own macro steps; it ships in the logic pack |
-| `safety.purchase_words` | Words that mean an offer to pay: never tapped |
-| `safety.premium_words` | Words that mean premium currency: taps there need the user's OK |
-| `safety.reward_words` | Optional. Words that show the premium currency on screen is a reward being received (a commercial's reward, a login bonus): with one on screen, `premium_words` don't ask. Purchase words and irreversible buttons still do |
+| `safety.purchase_words` | Words that mean an offer to pay: a game's own steps and `blockers` don't answer such a question |
+| `safety.premium_words` | Words that mean premium currency, for the same checks |
+| `safety.guarded_words` | Optional. The currency nothing may spend or buy (the purchase guard, `SpendGuard.kt`), for Claude and for macros. Without it, `premium_words` |
+| `safety.guarded_pictures` | Optional. Templates of that currency's picture, for a price shown with no word: found beside a number on a screen that asks (Cancel / No or a spending word), it counts as an offer. Give the template a `region` below the top bar, so the balance there never matches. A template not captured yet is skipped |
+| `safety.reward_words` | Optional. Words that show the premium currency on screen is a reward being received (a commercial's reward, a login bonus): with one on screen, a guarded word is not an offer. The game's purchase popup and irreversible buttons still count |
 | `groups` | The macro groups in tab order: `id` (a macro's `group:` and its folder in `macros/`), `title`, `icon` (`res/drawable/ic_<icon>.xml`) |
 | `plugin_steps` | The plugin's steps that describe themselves in the app's "How it works": a macro using one needs no `how:` list (checked by `tools/macroforge_pack.py`) |
 | `pack.common`, `pack.folders` | Where the macro pack takes its templates from: the shared folder (default `templates/common`) and the folder of template folders (default `folders`). A folder `<name>/` holds its pictures (`.png`, `.jpg`), `library.yaml` and data files; one with a `templates/` subfolder gives what is in it plus the `.yaml` files next to it. Both may lie under `macros/`: what is in them is never read as a macro |

@@ -243,14 +243,16 @@ user's relay, a small Cloudflare Worker on their own account ([relay/README.md](
   a black frame are refused, and a macro stops after 2 minutes of black.
 - `PhoneTools.kt`: the tools, behind the safety layer (`ClaudeSafety.kt`, enforced in code, not
   just the prompt): taps only while the game is in front; every tap goes through
-  `Context.tap`'s purchase guard; screens offering a purchase are refused, and after a refusal
-  tap, swipe and walk stay locked until that screen is gone (back and reading still work, and so
-  does a tap on the shop's close button, found by its picture: game.yaml `shop_close`); nothing is
-  tapped while Android's notification panel is open, and no swipe starts at the very top edge;
-  taps on sell/discard/release/exchange/... or on screens naming the
-  premium currency (game.yaml `safety`, except while a `reward_words` phrase shows it is a reward
-  being received) ask the user on the phone (`AskOverlay.kt`; after 45 s without an answer,
-  because connector tool calls time out at 60 s, the question moves to a notification). Macros run in the background
+  `Context.tap`'s purchase guard (`SpendGuard.kt`): a screen that offers to spend or buy the
+  guarded currency (game.yaml `safety.guarded_words`), the game's purchase popup and the paid shop
+  are refused, and nothing can allow them; after such a refusal tap, swipe and walk stay locked
+  until that screen is gone (back, reading, Cancel / No and the shop's close button still work).
+  In a macro the same guard ends that macro only; a routine goes on with its next step, and no tap
+  goes out while the app store is in front. Other currencies are not checked. Nothing is tapped
+  while Android's notification panel is open, and no swipe starts at the very top edge; taps on
+  sell/discard/release/... ask the user on the phone (`AskOverlay.kt`; after 45 s without an
+  answer, because connector tool calls time out at 60 s, the question moves to a notification).
+  Macros run in the background
   (`start_macro` / `macro_status`) for the same reason; library macro names can't be replaced.
 - `McpServer.kt`: the MCP JSON-RPC (initialize, ping, tools/list, tools/call), unit tested.
 - `ClaudePrompt.kt`: what Claude is told about the game (game.yaml `claude`).
