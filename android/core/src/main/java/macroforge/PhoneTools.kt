@@ -31,10 +31,12 @@ class PhoneTools(
 ) {
     // a broken template file only loses its own templates (LoadProblems): the tools keep working
     val library = Library.load(MacroLibrary.files(app), *templateFolders(app)).apply { addDir(Scenarios.userTemplates(app)) }
-    val ctx = Context(capture, MacroLibrary.files(app), Vision(library), emptyMap(), stop)
+    private val vision = Vision(library)
+    val ctx = Context(capture, MacroLibrary.files(app), vision, emptyMap(), stop)
     val shotW = minOf(shotMax, capture.width)
     val shotH = (capture.height * shotW.toDouble() / capture.width).roundToInt()
-    private var refusals = 0
+    /** Set by a refused purchase tap or swipe: no tap, swipe or walk until that screen is gone. */
+    private var purchaseLock = false
 
     fun back(): ToolResult { ctx.back(); Thread.sleep(600); return ToolResult("OK (Android Back)") }
     fun wait(seconds: Double?): ToolResult { ctx.wait((seconds ?: 1.0).coerceIn(0.1, 60.0)); return ToolResult("OK") }
@@ -105,8 +107,14 @@ class PhoneTools(
     fun tap(p: Point, times: Int): ToolResult {
         clearControls(p)?.let { return it }
         ctx.refresh()
+        // the way out of a purchase screen: the shop's X, found on screen and tapped by its picture
+        if (onCloseButton(p)) {
+            ctx.tap(GameProfile.current.shopClose)
+            return ToolResult("OK (the close button)")
+        }
+        if (stillLocked()) return refused(LOCKED, purchase = true)
         when (val v = ClaudeSafety.check(ctx, p)) {
-            is ClaudeSafety.Verdict.Refuse -> return refused(v.reason)
+            is ClaudeSafety.Verdict.Refuse -> return refused(v.reason, v.purchase)
             is ClaudeSafety.Verdict.Confirm -> when (confirm(v.what, "Claude wants to tap '${v.what}'. Allow it?")) {
                 Answer.ALLOWED -> {}
                 Answer.DENIED -> return ToolResult("the user did not allow tapping '${v.what}'; don't try it again, pick another way or ask the user", isError = true)
@@ -118,16 +126,19 @@ class PhoneTools(
             repeat(times) { i -> if (i > 0) Thread.sleep(120); ctx.tap(p) }
         } catch (s: StopScenario) {
             if (s.message == "stop requested") throw s
-            return refused(s.message ?: "the purchase guard refused the tap")
+            val why = s.message ?: "the purchase guard refused the tap"
+            return refused(why, purchase = why.startsWith("safety stop"))
         }
         return ToolResult("OK")
     }
 
     fun swipe(from: Point, to: Point, ms: Long): ToolResult {
         clearControls(from)?.let { return it }
+        if (from.y < ClaudeSafety.TOP_EDGE) return refused("a swipe from the very top edge can open Android's notification panel; start lower")
         ctx.refresh()
+        if (stillLocked()) return refused(LOCKED, purchase = true)
         when (val v = ClaudeSafety.check(ctx, from)) {
-            is ClaudeSafety.Verdict.Refuse -> return refused(v.reason)
+            is ClaudeSafety.Verdict.Refuse -> return refused(v.reason, v.purchase)
             is ClaudeSafety.Verdict.Confirm -> when (confirm(v.what, "Claude wants to swipe on '${v.what}'. Allow it?")) {
                 Answer.ALLOWED -> {}
                 Answer.DENIED -> return ToolResult("the user did not allow it", isError = true)
@@ -184,11 +195,37 @@ class PhoneTools(
         return ToolResult((if (folded) "folded (only the round badge handle shows)." else "unfolded.") + where)
     }
 
-    private fun refused(reason: String): ToolResult {
-        refusals++
+    private fun refused(reason: String, purchase: Boolean = false): ToolResult {
+        if (purchase) purchaseLock = true
         MacroLog.i("SAFETY (Claude): refused: $reason")
-        if (refusals >= MAX_REFUSALS && reason.contains("purchase")) throw StopScenario("safety stop: Claude tried to tap a purchase screen twice")
         return ToolResult("Refused by the app: $reason", isError = true)
+    }
+
+    private fun shopOpen(): Boolean {
+        val shop = GameProfile.current.shopScreen
+        val f = ctx.frame ?: return false
+        return shop.isNotEmpty() && vision.find(f, shop) != null
+    }
+
+    /** Is the purchase lock still on? Looks at the screen now ([ctx] refreshed); a black frame keeps it. */
+    private fun stillLocked(): Boolean {
+        if (purchaseLock && ctx.frame?.allBlack != true) purchaseLock = ClaudeSafety.purchaseWord(ctx.readText()) != null || shopOpen()
+        return purchaseLock
+    }
+
+    /**
+     * Is [p] on the shop's close button while a purchase screen shows? Only a button found on screen
+     * (game.yaml shop_close, one of shop_safe) counts, so nothing else can be tapped this way.
+     */
+    private fun onCloseButton(p: Point): Boolean {
+        val game = GameProfile.current
+        if (game.shopClose.isEmpty() || game.shopClose !in game.shopSafe) return false
+        val f = ctx.frame ?: return false
+        if (f.allBlack || InputService.instance?.shadeOpen() == true || !ClaudeSafety.gameInFront(ctx)) return false
+        val button = vision.find(f, game.shopClose) ?: return false
+        val r = button.region
+        if (p.x !in r.x..(r.x + r.w) || p.y !in r.y..(r.y + r.h)) return false
+        return shopOpen() || ClaudeSafety.purchaseWord(ctx.readText()) != null
     }
 
     private enum class Answer { ALLOWED, DENIED, DEFERRED }
@@ -218,7 +255,9 @@ class PhoneTools(
 
     fun walk(input: Map<String, Any?>): ToolResult {
         if (ctx.refresh().allBlack) return refused("the screen capture is all black: call wake_screen, then screenshot")
+        if (InputService.instance?.shadeOpen() == true) return refused("Android's notification panel is open; close it with back")
         if (!ClaudeSafety.gameInFront(ctx)) return refused("${GameProfile.current.name} is not in front; use launch_game first")
+        if (stillLocked()) return refused(LOCKED, purchase = true)
         val ms = (num(input["ms"]) ?: 1500.0).coerceIn(200.0, 6000.0).toLong()
         when (input["direction"]) {
             "left" -> Stick.walk(ctx, -1.0, ms); "right" -> Stick.walk(ctx, 1.0, ms)
@@ -318,7 +357,7 @@ class PhoneTools(
         // a black frame is the usual reason for "the game isn't in front" loops: say it plainly
         val black = capture.grab(0)?.let { f -> f.allBlack.also { f.gray.release() } }
         val warn = if (black == true || ScreenWake.isOn() == false) "\nWARNING: " + ScreenWake.blackReason(ScreenWake.isOn(), capture.frameAgeMs()) + " (wake_screen turns it on)" else ""
-        return ToolResult("$head\n${screenState(black)}\n${DailySchedule.status(app)}$warn$newsText${problems(brokenOnly = true)}\n\nlast log lines:\n$log")
+        return ToolResult("$head\n${screenState(black)}\n${PhoneState.line(app)}\n${DailySchedule.status(app)}$warn$newsText${problems(brokenOnly = true)}\n\nlast log lines:\n$log")
     }
 
     /**
@@ -531,7 +570,8 @@ class PhoneTools(
     }
 
     companion object {
-        const val MAX_REFUSALS = 2
+        private const val LOCKED = "a purchase screen is showing, so tap, swipe and walk are locked until it is gone: " +
+            "use back, or tap the shop's X"
 
         fun templateFolders(app: android.content.Context): Array<String> =
             (listOf("templates/common") + MacroLibrary.files(app).list("templates").filter { it != "common" }.map { "templates/$it" }).toTypedArray()

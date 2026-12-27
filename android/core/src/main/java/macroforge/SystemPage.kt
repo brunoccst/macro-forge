@@ -109,6 +109,10 @@ class SystemPage(private val a: MainActivity) {
             addView(switchRow("Stay on until I turn it off",
                 "Off: the connector turns itself off after 30 minutes without use. On: it stays on (and reconnects by itself) until you press Turn off.",
                 ClaudeSettings.keepOn(a)) { ClaudeSettings.setKeepOn(a, it); refreshConnector() }.apply { setPadding(0, dp(8), 0, 0) })
+            addView(switchRow("Away mode",
+                "For when you can't reach the phone. On: the app installs nothing by itself, the connector never turns off for being idle, and " +
+                    "after a crash, a restart or a lost screen capture both come back by themselves. Turning them off yourself or closing the app still ends them.",
+                ClaudeSettings.away(a)) { ClaudeSettings.setAway(a, it) }.apply { setPadding(0, dp(8), 0, 0) })
             addView(Ui.text(a, "Relay address", 15f, bold = true).apply { setPadding(0, dp(10), 0, 0) })
             addView(field("https://<relay>.<you>.workers.dev").apply {
                 inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
@@ -132,7 +136,7 @@ class SystemPage(private val a: MainActivity) {
                 "• Claude can only tap inside ${GameProfile.current.name}.\n" +
                     "• It never buys anything: purchase screens are refused by the app, not just by Claude.\n" +
                     "• Taps on things that can't be undone (sell, discard, release, exchange…) or that mention premium currency (${GameProfile.current.claude.premiumExamples}) ask you first, here on the phone.\n" +
-                    "• The connector is off until you turn it on, and turns itself off after 30 minutes without use unless you chose to keep it on. The floating ■ stops what Claude is doing.\n" +
+                    "• The connector is off until you turn it on, and turns itself off after 30 minutes without use unless you chose to keep it on or turned Away mode on. The floating ■ stops what Claude is doing.\n" +
                     "• Screenshots go through your relay to your Claude chat only while Claude uses the phone, and aren't saved on the phone.", 13f))
         })
 
@@ -413,7 +417,7 @@ class SystemPage(private val a: MainActivity) {
     }
 
     private fun toggleConnector() {
-        if (PhoneConnector.isOn) { PhoneConnector.stopConnector(); return }
+        if (PhoneConnector.isOn) { PhoneConnector.stopByUser(a); return }
         when {
             ClaudeSettings.phoneToken(a) == null -> a.toast("Make tokens first.")
             ClaudeSettings.relayUrl(a).isEmpty() -> a.toast("Paste your relay address first.")

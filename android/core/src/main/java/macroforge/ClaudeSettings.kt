@@ -59,6 +59,21 @@ object ClaudeSettings {
     fun keepOn(c: Context): Boolean = prefs(c).getBoolean("keep_on", false)
     fun setKeepOn(c: Context, on: Boolean) = prefs(c).edit().putBoolean("keep_on", on).apply()
 
+    /**
+     * Away mode: nobody is at the phone. No unattended install, no idle switch-off, and screen capture
+     * and the connector come back by themselves after a crash, a restart or a lost capture.
+     */
+    fun away(c: Context): Boolean = prefs(c).getBoolean("away", false)
+    fun setAway(c: Context, on: Boolean) = prefs(c).edit().putBoolean("away", on).apply()
+
+    /** The user left screen capture on (false once they turn it off or close the app). */
+    fun captureWanted(c: Context): Boolean = prefs(c).getBoolean("capture_wanted", false)
+    fun setCaptureWanted(c: Context, on: Boolean) = prefs(c).edit().putBoolean("capture_wanted", on).apply()
+
+    /** The user left the connector on (false once it is turned off on purpose, or idles off). */
+    fun connectorWanted(c: Context): Boolean = prefs(c).getBoolean("connector_wanted", false)
+    fun setConnectorWanted(c: Context, on: Boolean) = prefs(c).edit().putBoolean("connector_wanted", on).apply()
+
     fun phoneToken(c: Context): String? = secret(c, "phone_token")
     fun connectorToken(c: Context): String? = secret(c, "connector_token")
 

@@ -30,16 +30,41 @@ class InputService : AccessibilityService() {
         MacroLog.i("accessibility service connected (taps enabled)")
         if (MacroService.capture != null) showControls(true)
         // the app was just replaced by an unattended update (Claude or the automatic check): bring it back up
-        if (MacroService.capture == null && Updater.resumePending(this)) {
-            main.postDelayed({
-                runCatching {
-                    startActivity(android.content.Intent(this, MainActivity::class.java)
-                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                        .putExtra(MainActivity.EXTRA_RESUME, true))
-                }.onFailure { MacroLog.e("could not reopen the app after the update", it) }
-            }, 1500)
+        if (MacroService.capture == null) {
+            if (Updater.resumePending(this)) main.postDelayed({ openForResume() }, 1500)
+            // or, in Away mode, it crashed or the phone restarted
+            else restoreAway("the app started again")
         }
     }
+
+    /** Reopen the app so it asks for screen capture again ([MainActivity] does the rest). */
+    private fun openForResume() {
+        runCatching {
+            startActivity(android.content.Intent(this, MainActivity::class.java)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                .putExtra(MainActivity.EXTRA_RESUME, true))
+        }.onFailure { MacroLog.e("could not reopen the app", it) }
+    }
+
+    /** Away mode: screen capture was lost without the user turning it off; bring it (and the connector) back. */
+    fun restoreAway(why: String) {
+        main.postDelayed({
+            if (MacroService.capture != null || !Updater.startAwayRestore(this)) return@postDelayed
+            MacroLog.i("Away mode: $why, turning screen capture back on")
+            openForResume()
+        }, 3000)
+    }
+
+    /** Is Android's notification panel open over the game? */
+    fun shadeOpen(): Boolean = runCatching {
+        val m = resources.displayMetrics
+        val short = minOf(m.widthPixels, m.heightPixels)
+        windows.any { w ->
+            val r = android.graphics.Rect().also { w.getBoundsInScreen(it) }
+            ClaudeSafety.isShade(w.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_SYSTEM,
+                w.isFocused || w.isActive, w.root?.packageName?.toString(), r.height(), short)
+        }
+    }.getOrDefault(false)
 
     /**
      * During a self-update Claude or the automatic check started (never one the user started; only for a few minutes): press Android's own

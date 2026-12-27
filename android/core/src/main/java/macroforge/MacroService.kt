@@ -68,14 +68,19 @@ class MacroService : Service() {
         capture?.release(); capture = null
         projection?.stop()
         val p = mpm.getMediaProjection(code, data) ?: run { MacroLog.e("screen capture was not granted"); return }
-        p.registerCallback(object : MediaProjection.Callback() {
+        val callback = object : MediaProjection.Callback() {
             override fun onStop() {
+                // one this service replaced or ended itself: the new capture must not be released
+                if (projection !== p) return
                 MacroLog.i("screen capture stopped")
                 Runner.requestStop()
                 PhoneConnector.stopConnector("screen capture stopped")
                 capture?.release(); capture = null
+                projection = null
+                InputService.instance?.restoreAway("screen capture stopped")
             }
-        }, Handler(Looper.getMainLooper()))
+        }
+        p.registerCallback(callback, Handler(Looper.getMainLooper()))
         projection = p
         val display = (getSystemService(DISPLAY_SERVICE) as DisplayManager).getDisplay(Display.DEFAULT_DISPLAY)
         val metrics = DisplayMetrics()
@@ -86,6 +91,7 @@ class MacroService : Service() {
         val h = min(metrics.widthPixels, metrics.heightPixels)
         capture = Capture(p, w, h, metrics.densityDpi)
         MacroLog.i("screen capture on (${w}x$h)")
+        ClaudeSettings.setCaptureWanted(this, true)
         InputService.instance?.showControls(true)
         MacroLibrary.updateAsync(this, force = !MacroLibrary.isInstalled(this))
     }
@@ -206,7 +212,9 @@ class MacroService : Service() {
     }
 
     private fun shutdown() {
-        PhoneConnector.stopConnector("screen capture turned off")
+        // the user's own choice: Away mode brings neither back
+        ClaudeSettings.setCaptureWanted(this, false)
+        PhoneConnector.stopByUser(this, "screen capture turned off")
         Runner.requestStop()
         InputService.instance?.showControls(false)
         capture?.release(); capture = null

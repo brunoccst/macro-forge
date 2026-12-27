@@ -166,9 +166,9 @@ object Updater {
      * turning taps on later never starts screen capture by itself (the user turns it on).
      */
     fun resumePending(c: Context): Boolean {
-        // dev builds only: a release build never updates itself, so it never turns capture on by itself
-        if (BuildConfig.BRANCH.isEmpty()) return false
         val p = c.getSharedPreferences("updates", Context.MODE_PRIVATE)
+        // dev builds only, or an Away mode restore the user switched on: a release build never updates itself
+        if (BuildConfig.BRANCH.isEmpty() && !p.getBoolean("restore_away", false)) return false
         if (System.currentTimeMillis() >= p.getLong("resume_until", 0)) return false
         if (p.getString("installing_version", null) == BuildConfig.VERSION_NAME) return true
         clearResume(c)
@@ -176,8 +176,41 @@ object Updater {
     }
     fun clearResume(c: Context) {
         c.getSharedPreferences("updates", Context.MODE_PRIVATE).edit()
-            .remove("resume_until").remove("auto_confirm_until").remove("capture_tries").remove("restore_asked").apply()
+            .remove("resume_until").remove("auto_confirm_until").remove("capture_tries").remove("restore_asked")
+            .remove("restore_away").apply()
         cancelRestoreNotice(c)
+    }
+
+    /** Is the restore under way an Away mode one (not an update's)? */
+    fun awayRestore(c: Context) = c.getSharedPreferences("updates", Context.MODE_PRIVATE).getBoolean("restore_away", false)
+
+    /**
+     * Away mode lost screen capture without the user turning it off: open the same window an update
+     * opens, so the app asks for capture and the accessibility service answers. False when there is
+     * nothing to restore, an update is under way, or it was tried too often (then a notification stays).
+     */
+    fun startAwayRestore(c: Context): Boolean {
+        if (!ClaudeSettings.away(c) || !ClaudeSettings.captureWanted(c)) return false
+        val p = c.getSharedPreferences("updates", Context.MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        if (now < p.getLong("resume_until", 0)) return false
+        val earlier = p.getString("away_restores", "")!!.split(",").mapNotNull { it.toLongOrNull() }
+        if (!AwayRestores.allowed(earlier, now)) {
+            MacroLog.i("Away mode: screen capture was lost too often, leaving it to the user")
+            p.edit().putBoolean("restore_away", true).putBoolean("resume_connector", ClaudeSettings.connectorWanted(c)).apply()
+            askUserToRestore(c)
+            return false
+        }
+        p.edit()
+            .putString("away_restores", (earlier.filter { now - it < AwayRestores.WINDOW_MS } + now).joinToString(","))
+            .putLong("resume_until", now + RESUME_WINDOW_MS)
+            .putLong("auto_confirm_until", now + RESUME_WINDOW_MS)
+            .putString("installing_version", BuildConfig.VERSION_NAME)
+            .putBoolean("resume_connector", ClaudeSettings.connectorWanted(c))
+            .putBoolean("restore_away", true)
+            .remove("capture_tries").remove("restore_asked")
+            .apply()
+        return true
     }
 
     /** How long after the install starts the new build may still bring capture back by itself. */
@@ -204,12 +237,12 @@ object Updater {
         c.getSharedPreferences("updates", Context.MODE_PRIVATE).edit()
             .remove("resume_until").remove("auto_confirm_until").remove("capture_tries")
             .putBoolean("restore_asked", true).apply()
-        MacroLog.i("screen capture didn't come back by itself after the update: tap the notification to allow it")
-        restoreNotice(c, "Screen capture is off after the update", "Tap to turn it back on (the connector comes back with it)")
+        MacroLog.i("screen capture didn't come back by itself: tap the notification to allow it")
+        restoreNotice(c, "Screen capture is off", "Tap to turn it back on (the connector comes back with it)")
     }
 
     /** The user was asked (notification) to allow capture after an update: the connector follows it. */
-    fun restoreAsked(c: Context) = BuildConfig.BRANCH.isNotEmpty() &&
+    fun restoreAsked(c: Context) = (BuildConfig.BRANCH.isNotEmpty() || awayRestore(c)) &&
         c.getSharedPreferences("updates", Context.MODE_PRIVATE).getBoolean("restore_asked", false)
 
     private const val RESTORE_NOTIFICATION_ID = 8
@@ -265,7 +298,8 @@ object Updater {
 
     /**
      * Check [branch]'s CI build and, if newer, load its logic pack (when only the logic changed) or
-     * install it with no taps. Blocking. A message for the log/Claude.
+     * install it with no taps. Blocking. A message for the log/Claude. Unless [userStarted], a logic
+     * pack that doesn't load throws (no install instead), and Away mode installs nothing.
      */
     fun update(c: Context, branch: String, userStarted: Boolean = false): String {
         setChannel(c, branch)
@@ -278,10 +312,16 @@ object Updater {
                 report(c, "Logic of ${r.version} loaded (no install needed)", active = false)
                 return message
             } catch (e: Exception) {
-                // the pack didn't load: fall through to installing the whole app
+                // unattended: never an install instead (it closes the app); the next check tries again
+                if (!userStarted) {
+                    report(c, "Logic of ${r.version} didn't load", active = false)
+                    throw IllegalStateException("the logic pack didn't load (${e.message}); nothing was installed, it is tried again later")
+                }
+                // the user is there: install the whole app
                 MacroLog.e("logic pack of ${r.version} failed (${e.message}): installing the app instead")
             }
         }
+        if (!userStarted && ClaudeSettings.away(c)) return "Away mode is on: build ${r.version} needs an install, so nothing was installed"
         if (!canInstall(c)) {
             openInstallPermission(c)
             return "the phone doesn't let ${GameProfile.current.appName} install apps yet: the user must allow \"Install unknown apps\" for it once (the settings page is open on the phone)"
@@ -293,7 +333,7 @@ object Updater {
             .putLong("auto_confirm_until", until)
             .putString("installing_version", r.version)
             .putBoolean("resume_connector", PhoneConnector.isOn)
-            .remove("capture_tries").remove("restore_asked")
+            .remove("capture_tries").remove("restore_asked").remove("restore_away")
             .apply()
         downloadAndInstall(c, r)
         return "installing ${r.version} (was ${BuildConfig.VERSION_NAME}): the app restarts, turns screen capture and the connector back on by itself and opens the game (about a minute)"
