@@ -94,7 +94,7 @@ function DemoMenu(root, config) {
     if (begun) Sound.tune(run ? run.music(T) : config.music);
     if (state === "running" && T >= run.length) finish(false);
     // once a run is over and its message is closed, the game is as it was before
-    if (state === "idle" && run && $("end").hidden) run = null, T = 0;
+    if (state === "idle" && run && $("end").hidden) run = null, T = 0, settleTo = null;
     if (app.hidden) config.draw(ctx, run, T, world);
     const log = state === "idle" ? "" : run.log(T);
     if ($("log").textContent !== log) $("log").textContent = log;
