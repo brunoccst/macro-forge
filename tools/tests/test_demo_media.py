@@ -1,4 +1,5 @@
-"""A demo in docs/media/ is drawn by a script kept beside it, is small, and a doc shows it."""
+"""A demo in docs/media/ is made by a script kept beside it (scene.js draws it, record.js films a page), is small,
+and a doc shows it."""
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -14,8 +15,8 @@ def test_demo_media():
     problems = []
     for path in files:
         demo = path.stem.rstrip("0123456789").rstrip("-")
-        if not (MEDIA / demo / "scene.js").exists():
-            problems.append(f"{path.name}: no docs/media/{demo}/scene.js that draws it")
+        if not any((MEDIA / demo / script).exists() for script in ("scene.js", "record.js")):
+            problems.append(f"{path.name}: no scene.js or record.js in docs/media/{demo}/ that makes it")
         if path.stat().st_size > MAX_BYTES.get(path.suffix, 0):
             problems.append(f"{path.name}: too big, or not a demo format")
         if f"media/{path.name}" not in docs:
