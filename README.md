@@ -13,6 +13,28 @@ macro-forge is the generic part. A game app uses it and adds what is its own:
   macro steps;
 - its macros, screen templates, icons and art.
 
+## See it in action
+
+**The floating buttons.** The round handle's ring says what is going on: blue while a macro runs, amber when paused, orange while Claude plays, red while a run is recorded.
+
+[![The floating buttons over a game: a macro starts, is paused and stopped, Claude takes control and a run is recorded, and the ring round the handle changes colour](docs/media/floating-controls.webp)](https://brunoccst.github.io/macro-forge/#floating-controls)
+
+[▶ Play it with sound](https://brunoccst.github.io/macro-forge/#floating-controls)
+
+**Picking a macro.** Pick a macro in the app, set its options, select it, and start it from the floating buttons over the game.
+
+[![The Macros page: a macro is picked, an option changed and the macro selected, then started over the game, and a message says how it went](docs/media/picking-a-macro.webp)](https://brunoccst.github.io/macro-forge/#picking-a-macro)
+
+[▶ Play it with sound](https://brunoccst.github.io/macro-forge/#picking-a-macro)
+
+**Claude playing through the phone connector.** Ask in a Claude chat, and Claude looks at the phone's screen and taps for you.
+
+[![A chat asks Claude to roll a die until it shows a six; Claude takes screenshots, taps the game's button and reports the result](docs/media/claude-connector.webp)](https://brunoccst.github.io/macro-forge/#claude-connector)
+
+[▶ Play it with sound](https://brunoccst.github.io/macro-forge/#claude-connector)
+
+<sub>The demos are mock-ups drawn for this project with the made-up starter game; `tools/demo/film.js` makes them from `docs/media/<demo>/`.</sub>
+
 ## Layout
 
 - `android/core`: the Android library. The shell (`macroforge`: permissions, taps, screen
@@ -22,6 +44,7 @@ macro-forge is the generic part. A game app uses it and adds what is its own:
   can reach the phone as a custom connector (`relay/README.md`).
 - `tools/macroforge_pack.py`: checks a game's macros and builds the macro pack the app downloads
   (`python tools/macroforge_pack.py --root <game repo> -o macros.zip`).
+- `tools/demo`: draws and films the mock demos in `docs/media` (`node tools/demo/film.js docs/media/<demo>`).
 - `AGENTS.md`: the rules every agent (and contributor) follows here.
 - `.claude/skills/capture-templates`: a Claude skill that captures missing screen templates from
   the live phone through the connector.
