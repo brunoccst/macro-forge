@@ -40,6 +40,16 @@ its option, start, pause and stop it.
 
 [▶ Play it with sound](https://brunoccst.github.io/macro-forge/#claude-connector)
 
+**More demos**, each in the doc that explains the feature:
+
+- [The purchase guard](https://brunoccst.github.io/macro-forge/#purchase-guard): The app never buys: Claude's tap on a purchase popup is refused, and a macro that meets one stops without tapping there.
+- [Recording a run and replaying it](https://brunoccst.github.io/macro-forge/#recording): Play a run once by hand, name it, and the app plays the same touches back.
+- [When something is missing](https://brunoccst.github.io/macro-forge/#missing-element): When what a macro expects is not there, it saves a screenshot, searches, and reports it.
+- [The end-of-run message and Statistics](https://brunoccst.github.io/macro-forge/#run-summary): One card says how a run went, and Statistics keeps every run of each macro.
+- [Updates with no install](https://brunoccst.github.io/macro-forge/#updates): Changed macros and logic reach the phone by themselves, with no app install.
+- [The daily schedule](https://brunoccst.github.io/macro-forge/#daily-schedule): Pick a macro once, and it runs every day after the game's reset.
+- [Writing a macro](https://brunoccst.github.io/macro-forge/#writing-a-macro): A macro is a short file. Here is what each line of the starter's does on screen.
+
 <sub>The demos are mock-ups drawn for this project with the made-up starter game; `tools/demo/film.js` makes them from `docs/media/<demo>/`.</sub>
 
 ## Layout

@@ -71,6 +71,42 @@ Pick a macro in the app, set its options, select it, and start it from the float
 |---|---|---|---|
 | ![Pick a macro](media/picking-a-macro-1.jpg) | ![Set its options](media/picking-a-macro-2.jpg) | ![Select it](media/picking-a-macro-3.jpg) | ![It runs and says how it went](media/picking-a-macro-4.jpg) |
 
+### How a run ended
+
+When a macro ends, one card over the game says how it went (System → Settings → *Outcome message* turns it off). Its *Statistics* button opens the macro's page, with every run it kept.
+
+[![A run ends with a card that says how it went; its Statistics button opens the macro's runs](media/run-summary.webp)](https://brunoccst.github.io/macro-forge/#run-summary)
+
+[▶ Play it with sound](https://brunoccst.github.io/macro-forge/#run-summary)
+
+| The card | The macro's numbers | Runs per day | How the runs ended |
+|---|---|---|---|
+| ![The card](media/run-summary-1.jpg) | ![The macro's numbers](media/run-summary-2.jpg) | ![Runs per day](media/run-summary-3.jpg) | ![How the runs ended](media/run-summary-4.jpg) |
+
+### The daily schedule
+
+System → Settings → *Daily schedule* runs one macro every day, a few minutes after the game's daily reset, with its own saved options. Screen capture must be on. Code: `DailySchedule.kt`.
+
+[![The daily schedule is switched on; after the game's daily reset the macro starts by itself and leaves its result](media/daily-schedule.webp)](https://brunoccst.github.io/macro-forge/#daily-schedule)
+
+[▶ Play it with sound](https://brunoccst.github.io/macro-forge/#daily-schedule)
+
+| Set it up | Wait for the reset | It starts | The result |
+|---|---|---|---|
+| ![Set it up](media/daily-schedule-1.jpg) | ![Wait for the reset](media/daily-schedule-2.jpg) | ![It starts](media/daily-schedule-3.jpg) | ![The result](media/daily-schedule-4.jpg) |
+
+### The purchase guard
+
+The app never buys anything. A tap by Claude on a screen that offers a purchase is refused, and a macro that finds the shop or a purchase popup stops without tapping there ([game-profile.md](game-profile.md), `safety:`). Code: `ClaudeSafety.kt`, `Runner.kt`.
+
+[![A shop's purchase popup is on screen: Claude's tap is refused, and a macro cancels, closes the shop and stops](media/purchase-guard.webp)](https://brunoccst.github.io/macro-forge/#purchase-guard)
+
+[▶ Play it with sound](https://brunoccst.github.io/macro-forge/#purchase-guard)
+
+| Claude's tap is refused | The reason Claude gets | A macro closes the shop | The run says why it stopped |
+|---|---|---|---|
+| ![Claude's tap is refused](media/purchase-guard-1.jpg) | ![The reason Claude gets](media/purchase-guard-2.jpg) | ![A macro closes the shop](media/purchase-guard-3.jpg) | ![The run says why it stopped](media/purchase-guard-4.jpg) |
+
 ### Templates captured with Claude
 
 The connector's `save_template` saves a box of the current screen as a template in the app's
@@ -124,6 +160,16 @@ The camera button on the floating buttons (and the connector's `start_recording`
 ### The logic pack
 
 Nothing to do for logic-only changes: a dev build loads the new logic pack by itself. After a shell change the user installs the build through System → Updates → *Build to follow*.
+
+Macros reach the phone the same way ([The macro library](#the-macro-library)).
+
+[![A macro and then a piece of app logic are changed and pushed, and the phone takes each without installing anything](media/updates.webp)](https://brunoccst.github.io/macro-forge/#updates)
+
+[▶ Play it with sound](https://brunoccst.github.io/macro-forge/#updates)
+
+| A macro is pushed | The phone has it | Logic is pushed | The next run uses it |
+|---|---|---|---|
+| ![A macro is pushed](media/updates-1.jpg) | ![The phone has it](media/updates-2.jpg) | ![Logic is pushed](media/updates-3.jpg) | ![The next run uses it](media/updates-4.jpg) |
 
 ## Reference
 

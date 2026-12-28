@@ -65,6 +65,14 @@ step (`logic/Replay.kt`, part of the logic pack):
 - Every tap goes through the purchase guard, and the run stops if the shop or a purchase popup is on screen.
 - A move made with more than one finger is played with one.
 
+[![A run is recorded while the user plays it by hand, given a name, and played back from My macros](media/recording.webp)](https://brunoccst.github.io/macro-forge/#recording)
+
+[▶ Play it with sound](https://brunoccst.github.io/macro-forge/#recording)
+
+| Play it by hand | Name it | Replayed | The outcome |
+|---|---|---|---|
+| ![Play it by hand](media/recording-1.jpg) | ![Name it](media/recording-2.jpg) | ![Replayed](media/recording-3.jpg) | ![The outcome](media/recording-4.jpg) |
+
 ### Run trails
 
 #### Reading trails
@@ -78,6 +86,16 @@ Connector tools:
 
 `python tools/macroforge_trail.py summary|fallbacks|compare` reads a trail file saved from
 `read_trail` (or pulled from the phone). Never commit a trail: it holds the user's positions and log.
+
+A macro that does not find what it expected saves a screenshot and reports it:
+
+[![The chest is not at its stored spot: the macro saves a screenshot, searches for it and says so in the outcome](media/missing-element.webp)](https://brunoccst.github.io/macro-forge/#missing-element)
+
+[▶ Play it with sound](https://brunoccst.github.io/macro-forge/#missing-element)
+
+| At the stored spot | The screenshot | The search | The report |
+|---|---|---|---|
+| ![At the stored spot](media/missing-element-1.jpg) | ![The screenshot](media/missing-element-2.jpg) | ![The search](media/missing-element-3.jpg) | ![The report](media/missing-element-4.jpg) |
 
 ## Reference
 
