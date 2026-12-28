@@ -61,7 +61,8 @@ Run these from the repository root.
 | `docs/game-profile.md` | The `game.yaml` fields |
 | `docs/android-app.md` | The Android app |
 | `.github/workflows/` | CI, and reusable workflows game apps call (`app-build.yml`, `app-release.yml`, `macro-pack.yml`, `release-cleanup.yml`) |
-| `docs/media/` | The mock demos: `<demo>/scene.js` and `sound.py`, and the files made from them. `shared/art.js`, when there is one, is loaded before each scene |
+| `docs/media/` | The mock demos: `<demo>/scene.js` and `sound.py` (or `record.js` for a filmed page), and the files made from them. `shared/art.js`, when there is one, is loaded before each scene |
+| `docs/try/` | The clickable demo page: `menu.js`, `menu.css`, `sound.js` (no game names, copied by game apps) and the starter game's `quest.js` |
 | `tools/demo/` | Draws, scores and films the demos; a game app can use it on its own `docs/media/` |
 | `docs/templates/feature.md` | The template every feature doc follows (rule 5.5) |
 | `.claude/skills/<name>/SKILL.md` | Step-by-step procedures (section 7) |
@@ -152,7 +153,8 @@ CI step that checks every YAML file.
   (`.github/pull_request_template.md`), so that a reviewer can check it there.
 - Every feature has a demo in `docs/media/`, shown in the section of the doc that explains it, for
   people reading the repository. A new or changed feature updates its demo in the same pull request.
-- A demo is drawn by its `scene.js` and scored by its `sound.py`: mock art and music made for this
+- A demo is drawn by its `scene.js` and scored by its `sound.py` (a demo of a page that runs in the browser is
+  filmed from the page itself by its `record.js`): mock art and music made for this
   project, close to how the real thing looks and sounds, never a screenshot or a game's asset. It uses
   the made-up starter game, and the app's own buttons and words (taken from the code).
 - Files: WebP (no sound, at most 2 MB), MP4 (with sound, at most 1.5 MB) and JPG stills. A video in a

@@ -105,6 +105,12 @@ Code: `ControlRing.kt`, `ControlsOverlay.kt`, `SpinnerRing.kt`.
 |---|---|---|---|
 | ![Blue: a macro is running](media/floating-controls-1.jpg) | ![Amber: paused](media/floating-controls-2.jpg) | ![Orange: Claude is controlling the game](media/floating-controls-3.jpg) | ![Red: a run is being recorded](media/floating-controls-4.jpg) |
 
+You can also [try the buttons in your browser](https://brunoccst.github.io/macro-forge/try/), over the made-up starter game.
+
+| Pick the macro | Set its option | It runs | It says how it went |
+|---|---|---|---|
+| ![The picker open under the round button](media/clickable-menu-1.jpg) | ![The app screen with the Max rolls option](media/clickable-menu-2.jpg) | ![The die being rolled, the log line at the bottom right](media/clickable-menu-3.jpg) | ![The outcome card](media/clickable-menu-4.jpg) |
+
 ### The floating buttons fit the screen
 
 Unfolded, the buttons stay on the screen in landscape and portrait: when one column is too tall they form two or

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>macro-forge: try a macro</title>
+<link rel="stylesheet" href="menu.css">
+<style>
+  body { margin: 0; background: #111a2e; color: #e8eefc; font: 17px/1.5 system-ui, sans-serif; overflow-x: clip; }
+  main { max-width: 1132px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 1.6rem; line-height: 1.15; margin: 0 0 8px; }
+  h2 { font-size: 1.2rem; margin: 26px 0 8px; }
+  p, dd { margin: 0 0 14px; color: #c3cfea; }
+  a { color: #9cc2ff; }
+  dl { margin: 0; }
+  dl div { display: grid; grid-template-columns: 40px 1fr; gap: 12px; align-items: center; margin-bottom: 10px; }
+  dt img { width: 40px; height: 40px; display: block; }
+  dd { margin: 0; }
+</style>
+<main>
+  <h1>Try a macro</h1>
+  <p>Open the floating menu, pick the macro and press play. It rolls the die until a six comes up.</p>
+  <div id="demo"></div>
+  <h2>The buttons</h2>
+  <dl>
+    <div><dt><img src="art/overlay_bubble.svg" alt="Handle"></dt><dd>Opens and closes the menu. Drag it out of the way. Its ring turns while a macro runs.</dd></div>
+    <div><dt><img src="art/overlay_play.svg" alt="Start"></dt><dd>Starts the macro. While it runs, the same button pauses and resumes it.</dd></div>
+    <div><dt><img src="art/overlay_stop.svg" alt="Stop"></dt><dd>Stops it and says how far it got.</dd></div>
+    <div><dt><img src="art/overlay_restart.svg" alt="Restart"></dt><dd>Starts it again from the beginning.</dd></div>
+    <div><dt><img src="art/overlay_home.svg" alt="Switch"></dt><dd>Switches between the game and the app, where the options are.</dd></div>
+  </dl>
+  <h2>What is real here</h2>
+  <p>This is a simulation. The menu works like the app's own, but the game and its music are made up, and no phone
+    is involved. The real app reads the screen of a game on an Android phone and taps for you.
+    <a href="https://github.com/brunoccst/macro-forge">macro-forge on GitHub</a></p>
+</main>
+<script src="sound.js"></script>
+<script src="menu.js"></script>
+<script src="quest.js"></script>
+</html>
