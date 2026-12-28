@@ -24,25 +24,25 @@ its option, start, pause and stop it.
 
 **The floating buttons.** The round handle's ring says what is going on: blue while a macro runs, amber when paused, orange while Claude plays, red while a run is recorded.
 
-[![The floating buttons over a game: a macro starts, is paused and stopped, Claude takes control and a run is recorded, and the ring round the handle changes colour](docs/media/floating-controls.webp)](https://brunoccst.github.io/macro-forge/#floating-controls)
+![The floating buttons over a game: a macro starts, is paused and stopped, Claude takes control and a run is recorded, and the ring round the handle changes colour](docs/media/floating-controls.webp)
 
 **Picking a macro.** Pick a macro in the app, set its options, select it, and start it from the floating buttons over the game.
 
-[![The Macros page: a macro is picked, an option changed and the macro selected, then started over the game, and a message says how it went](docs/media/picking-a-macro.webp)](https://brunoccst.github.io/macro-forge/#picking-a-macro)
+![The Macros page: a macro is picked, an option changed and the macro selected, then started over the game, and a message says how it went](docs/media/picking-a-macro.webp)
 
 **Claude playing through the phone connector.** Ask in a Claude chat, and Claude looks at the phone's screen and taps for you.
 
-[![A chat asks Claude to roll a die until it shows a six; Claude takes screenshots, taps the game's button and reports the result](docs/media/claude-connector.webp)](https://brunoccst.github.io/macro-forge/#claude-connector)
+![A chat asks Claude to roll a die until it shows a six; Claude takes screenshots, taps the game's button and reports the result](docs/media/claude-connector.webp)
 
 **More demos**, each in the doc that explains the feature:
 
-- [The purchase guard](https://brunoccst.github.io/macro-forge/#purchase-guard): The app never buys: Claude's tap on a purchase popup is refused, and a macro that meets one stops without tapping there.
-- [Recording a run and replaying it](https://brunoccst.github.io/macro-forge/#recording): Play a run once by hand, name it, and the app plays the same touches back.
-- [When something is missing](https://brunoccst.github.io/macro-forge/#missing-element): When what a macro expects is not there, it saves a screenshot, searches, and reports it.
-- [The end-of-run message and Statistics](https://brunoccst.github.io/macro-forge/#run-summary): One card says how a run went, and Statistics keeps every run of each macro.
-- [Updates with no install](https://brunoccst.github.io/macro-forge/#updates): Changed macros and logic reach the phone by themselves, with no app install.
-- [The daily schedule](https://brunoccst.github.io/macro-forge/#daily-schedule): Pick a macro once, and it runs every day after the game's reset.
-- [Writing a macro](https://brunoccst.github.io/macro-forge/#writing-a-macro): A macro is a short file. Here is what each line of the starter's does on screen.
+- [The purchase guard](docs/android-app.md#the-purchase-guard): The app never buys: Claude's tap on a purchase popup is refused, and a macro that meets one stops without tapping there.
+- [Recording a run and replaying it](docs/recording.md#replaying-a-recording): Play a run once by hand, name it, and the app plays the same touches back.
+- [When something is missing](docs/recording.md#reading-trails): When what a macro expects is not there, it saves a screenshot, searches, and reports it.
+- [The end-of-run message and Statistics](docs/android-app.md#how-a-run-ended): One card says how a run went, and Statistics keeps every run of each macro.
+- [Updates with no install](docs/android-app.md#the-logic-pack): Changed macros and logic reach the phone by themselves, with no app install.
+- [The daily schedule](docs/android-app.md#the-daily-schedule): Pick a macro once, and it runs every day after the game's reset.
+- [Writing a macro](docs/writing-macros.md#where-a-macro-lives): A macro is a short file. Here is what each line of the starter's does on screen.
 
 <sub>The demos are mock-ups drawn for this project with the made-up starter game; `tools/demo/film.js` makes them from `docs/media/<demo>/`.</sub>
 
