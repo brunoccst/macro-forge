@@ -10,23 +10,17 @@
 //   options: [{key, name, help, value, choices: [[value, label], ...]}],
 //   art: {dir, ext}: the overlay_bubble/_play/_pause/_stop/_restart/_home pictures,
 //   screen: {width, height, label}: the canvas the game is drawn on,
-//   music: the loop heard between runs,
 //   draw(ctx, run, T, t): paints it; run is null between runs, T the run's clock, t the world's,
-//   build(options): a run: {length (s), sounds: [[at, clip]], log(T), music(T) -> loop name,
+//   build(options): a run: {length (s), log(T),
 //                   hold(T) -> where a pause or stop may freeze it, result(T, stopped) -> {title, lines, stat}},
-//   sound: DemoSound(...) from sound.js, or anything with start(), set(on), play(clip), tune(loop) and `on`,
-//   done: the clip played when a run finishes,
 //   manual: true to drive the clock yourself with step(seconds), as a film does.
 // }) returns {step}.
 function DemoMenu(root, config) {
   const ICON = {
-    loud: '<svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></svg>',
-    quiet: '<svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM17 9.5l5 5M22 9.5l-5 5"/></svg>',
     grow: '<svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>',
     close: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
   };
   const art = (name) => `${config.art.dir}overlay_${name}.${config.art.ext}`;
-  const Sound = config.sound;
   const MACRO = config.macro;
   root.classList.add("demo-menu");
   root.innerHTML = SHELL;
@@ -45,7 +39,7 @@ function DemoMenu(root, config) {
   const options = Object.fromEntries(config.options.map((o) => [o.key, o.value]));
   const past = [];
   let selected = null, tab = config.tabs[0], begun = false, folded = true;
-  let run = null, T = 0, played = 0, world = 0, state = "idle", settleTo = null; // state: idle, running, paused
+  let run = null, T = 0, world = 0, state = "idle", settleTo = null; // state: idle, running, paused
   let turned = false, tipUntil = 0, noteUntil = 0, note = "";
 
   // --- running a macro ---------------------------------------------------------------------------
@@ -55,7 +49,6 @@ function DemoMenu(root, config) {
     showApp(false);
     run = config.build({ ...options });
     T = 0;
-    played = -1;
     settleTo = null;
     state = "running";
     tipUntil = world + 3.5;
@@ -72,7 +65,6 @@ function DemoMenu(root, config) {
     past.unshift(`${stopped ? "■" : "✓"} ${r.stat}`);
     state = "idle";
     settleTo = stopped ? run.hold(T) : null;
-    if (!stopped && config.done) Sound.play(config.done);
     $("endApp").textContent = config.appName;
     $("endTitle").textContent = r.title;
     $("endLines").replaceChildren(...r.lines.map((l) => el("p", l, l[0] === "•" ? "dot" : "")));
@@ -88,10 +80,7 @@ function DemoMenu(root, config) {
     world += dt;
     if (state === "running" || (settleTo !== null && T < settleTo)) {
       T = Math.min(T + dt, settleTo ?? run.length);
-      for (const [at, name] of run.sounds) if (at > played && at <= T) Sound.play(name);
-      played = T;
     }
-    if (begun) Sound.tune(run ? run.music(T) : config.music);
     if (state === "running" && T >= run.length) finish(false);
     // once a run is over and its message is closed, the game is as it was before
     if (state === "idle" && run && $("end").hidden) run = null, T = 0, settleTo = null;
@@ -292,7 +281,7 @@ function DemoMenu(root, config) {
     $("full").innerHTML = full ? ICON.close : ICON.grow;
     $("full").setAttribute("aria-label", full ? "Leave full screen" : "Full screen");
     if (begun) $("gate").hidden = full || !small();
-    $("gateNote").textContent = small() ? "Fills the screen. Turn your phone sideways. Has sound." : "Has sound.";
+    $("gateNote").textContent = small() ? "Fills the screen. Turn your phone sideways." : "";
     fit();
   }
   async function goFull(on) {
@@ -319,7 +308,6 @@ function DemoMenu(root, config) {
     begun = true;
     $("gate").hidden = true;
     $("pageCtl").hidden = false;
-    Sound.start();
     if (small()) goFull(true);
   };
   $("full").onclick = () => {
@@ -327,16 +315,6 @@ function DemoMenu(root, config) {
     if (leave && state === "running" && small()) pause();
     goFull(!leave);
   };
-  function mute(on) {
-    Sound.set(!on);
-    $("mute").innerHTML = on ? ICON.quiet : ICON.loud;
-    $("mute").setAttribute("aria-pressed", String(on));
-    $("mute").setAttribute("aria-label", on ? "Sound is off" : "Sound is on");
-  }
-  $("mute").onclick = () => mute(Sound.on);
-
-
-  mute(false);
   refresh();
   layout();
   Promise.all([...root.querySelectorAll("img")].map((i) => i.decode().catch(() => {}))).then(layout);
@@ -389,7 +367,6 @@ const SHELL = `
       </div>
 
       <div class="page-ctl" data-id="pageCtl" hidden>
-        <button type="button" data-id="mute" aria-pressed="false" aria-label="Sound"></button>
         <button type="button" data-id="full" aria-label="Full screen"></button>
       </div>
 

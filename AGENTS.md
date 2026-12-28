@@ -36,7 +36,7 @@ Run these from the repository root.
 | Check that every YAML file parses | `python tools/macroforge_pack.py --root . --check-yaml` |
 | Build the starter's macro pack | `python tools/macroforge_pack.py --root starter -o macros.zip` |
 | Relay tests (no Cloudflare account needed) | `cd relay && npm test` |
-| Make a demo again (needs Playwright, ffmpeg, numpy, scipy) | `node tools/demo/film.js docs/media/<demo>` |
+| Make a demo again (needs Playwright, ffmpeg) | `node tools/demo/film.js docs/media/<demo>` |
 
 - Before every commit, run the commands for the parts you changed, and they MUST pass:
   `android/` → the two gradle commands; `tools/` or any YAML → the pytest and `--check-yaml`
@@ -61,8 +61,8 @@ Run these from the repository root.
 | `docs/game-profile.md` | The `game.yaml` fields |
 | `docs/android-app.md` | The Android app |
 | `.github/workflows/` | CI, and reusable workflows game apps call (`app-build.yml`, `app-release.yml`, `macro-pack.yml`, `release-cleanup.yml`) |
-| `docs/media/` | The mock demos: `<demo>/scene.js` and `sound.py` (or `record.js` for a filmed page), and the files made from them. `shared/art.js`, when there is one, is loaded before each scene |
-| `docs/try/` | The clickable demo page: `menu.js`, `menu.css`, `sound.js` (no game names, copied by game apps) and the starter game's `quest.js` |
+| `docs/media/` | The mock demos: `<demo>/scene.js` (or `record.js` for a filmed page), and the files made from them. `shared/art.js`, when there is one, is loaded before each scene |
+| `docs/try/` | The clickable demo page: `menu.js`, `menu.css` (no game names, copied by game apps) and the starter game's `quest.js` |
 | `tools/demo/` | Draws, scores and films the demos; a game app can use it on its own `docs/media/` |
 | `docs/templates/feature.md` | The template every feature doc follows (rule 5.5) |
 | `.claude/skills/<name>/SKILL.md` | Step-by-step procedures (section 7) |
@@ -146,19 +146,17 @@ CI step that checks every YAML file.
 
 ### 5.7 Every change is shown
 
-- Show the user every change with mock pictures, motion and sound, and wait for their approval before
+- Show the user every change with mock pictures and motion, and wait for their approval before
   it merges. A change nobody can see or hear (a test fix, say) shows its result, such as the log
   before and after.
 - The pull request carries the same in its "See the change" section
   (`.github/pull_request_template.md`), so that a reviewer can check it there.
 - Every feature has a demo in `docs/media/`, shown in the section of the doc that explains it, for
   people reading the repository. A new or changed feature updates its demo in the same pull request.
-- A demo is drawn by its `scene.js` and scored by its `sound.py` (a demo of a page that runs in the browser is
-  filmed from the page itself by its `record.js`): mock art and music made for this
-  project, close to how the real thing looks and sounds, never a screenshot or a game's asset. It uses
-  the made-up starter game, and the app's own buttons and words (taken from the code).
-- Files: WebP (no sound, at most 2 MB), MP4 (with sound, at most 1.5 MB) and JPG stills. A video in a
-  repository does not play on GitHub, so `docs/index.html` (GitHub Pages) has a player for each.
+- A demo is drawn by its `scene.js` (a demo of a page that runs in the browser is filmed from the page itself by
+  its `record.js`): mock art made for this project, close to how the real thing looks, never a screenshot or a game's
+  asset. It uses the made-up starter game, and the app's own buttons and words (taken from the code).
+- Demos have no sound (the macros have none). Files: WebP (at most 2 MB) and JPG stills, shown in the docs.
   `python -m pytest -q tools/tests` checks the files.
 
 ## 6. How a change reaches the phone
@@ -203,6 +201,6 @@ other agent MUST open the matching `SKILL.md` and follow its steps in order.
 - [ ] The purchase guard is untouched or stricter (5.3).
 - [ ] A broken file still fails on its own (5.4).
 - [ ] No blind taps; a missing element is reported (5.6).
-- [ ] The user saw the change (pictures, motion, sound) and approved it; its demo is up to date (5.7).
+- [ ] The user saw the change (pictures, motion) and approved it; its demo is up to date (5.7).
 - [ ] Docs in `docs/` match the change (macro format, profile fields, app behaviour) and follow the template (5.5).
 - [ ] If you learned a new lasting rule from the user, you added it to this file.

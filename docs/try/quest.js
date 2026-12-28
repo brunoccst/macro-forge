@@ -145,16 +145,12 @@
     while (rolls.length < max_rolls && rolls.at(-1) !== 6) rolls.push(1 + Math.floor(r() * 6));
     const won = rolls.at(-1) === 6;
     const length = INTRO + rolls.length * ROLL + OUTRO;
-    const sounds = rolls.flatMap((v, i) => [[INTRO + i * ROLL, "tap"], [INTRO + i * ROLL + 0.2, "roll"]]);
-    sounds.push([INTRO + rolls.length * ROLL - 0.45, won ? "six" : "none"]);
     const log = (T) => (T < INTRO ? "roll-until-six: starting" : "roll a die");
     const secs = (T) => `${Math.floor(T)}s`;
     return {
       rolls,
       length,
-      sounds,
       log,
-      music: () => "meadow",
       // a die in the air lands before a pause or a stop takes hold
       hold(T) {
         const i = Math.floor((T - INTRO) / ROLL), u = T - INTRO - i * ROLL;
@@ -170,17 +166,6 @@
     };
   }
 
-  // the film drives the clock itself and notes what would be heard, and when
-  const heard = [];
-  let clock = 0, playing = null;
-  const recorder = {
-    on: true,
-    start() {},
-    set(on) { this.on = on; },
-    play: (name) => heard.push([clock, name]),
-    tune: (name) => name !== playing && heard.push([clock, "tune", (playing = name)]),
-  };
-
   const menu = DemoMenu(document.getElementById("demo"), {
     appName: "Quest Macros",
     lead: "Macros · Basic",
@@ -193,10 +178,8 @@
     screen: { width: W, height: H, label: "A made-up game: a hero and a die in a meadow" },
     draw,
     build,
-    done: "done",
-    music: "meadow",
-    sound: manual ? recorder : DemoSound({ dir: "sound/", clips: ["tap", "roll", "six", "none", "done"], loops: { meadow: 9.6 } }),
     manual,
   });
-  if (manual) window.filming = { heard, tap: () => heard.push([clock, "tap"]), step: (dt) => ((clock += dt), menu.step(dt)) };
+  // a film drives the clock itself
+  if (manual) window.filming = { step: menu.step };
 }
