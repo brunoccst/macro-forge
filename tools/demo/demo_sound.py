@@ -1,11 +1,15 @@
 """The demos' instruments and sounds (all made here, nothing sampled). A demo's sound.py builds a
-Track, places notes and effects on it and saves it. Needs numpy and scipy."""
+Track, places notes and effects on it and saves it. A looping Track repeats without a seam: what rings on
+past its end carries on at its start. Needs numpy and scipy."""
 
 import numpy as np
 from scipy.io import wavfile
 from scipy.signal import butter, sosfilt
 
 R = 44100
+#: Seconds saved before and after a loop, so that a player can loop inside the file. An MP3 starts and ends with a
+#: little silence of its encoder's own: the player loops from PAD to PAD + the loop's length, past it.
+PAD = 0.3
 
 
 def freq(n):
@@ -17,17 +21,25 @@ def times(d):
 
 
 class Track:
-    def __init__(self, seconds, seed=4):
+    def __init__(self, seconds, seed=4, loop=False):
         self.seconds = seconds
+        self.loop = loop
         self.n = int(R * seconds)
         self.m = np.zeros((self.n, 2))
         self.rs = np.random.RandomState(seed)
 
     def add(self, t, x, gain=1.0, pan=0.0):
         i = int(t * R)
-        x = x[: max(0, self.n - i)]
-        self.m[i : i + len(x), 0] += x * gain * np.cos((pan + 1) * np.pi / 4)
-        self.m[i : i + len(x), 1] += x * gain * np.sin((pan + 1) * np.pi / 4)
+        if self.loop:  # past the end is the start again
+            at = np.arange(i, i + len(x)) % self.n
+        else:
+            x = x[: max(0, self.n - i)]
+            at = slice(i, i + len(x))
+        for side, share in enumerate((np.cos((pan + 1) * np.pi / 4), np.sin((pan + 1) * np.pi / 4))):
+            if self.loop:
+                np.add.at(self.m[:, side], at, x * gain * share)
+            else:
+                self.m[at, side] += x * gain * share
 
     def harp(self, t, note, gain=0.12, d=1.4, pan=0.0):
         q = times(d)
@@ -81,12 +93,22 @@ class Track:
         for k, n in enumerate(notes):
             self.harp(t + k * gap, n, gain, 1.7)
 
-    def save(self, path):
+    def save(self, path, peak=0.8, fade=0.5):
+        """Writes the WAV. [peak] is the loudest sample to scale to (None keeps the levels as placed, so that
+        clips cut for one page stay as loud as each other), [fade] the seconds faded out at the end. A looping
+        Track ignores [fade] and is written with PAD seconds of itself before and after."""
         m = self.m.copy()
         for delay, gain in ((0.19, 0.18), (0.33, 0.10), (0.47, 0.06)):
             k = int(delay * R)
-            m[k:] += m[:-k][:, ::-1] * gain
-        m *= np.minimum(1, (self.seconds - np.arange(self.n) / R) / 0.5)[:, None]
+            if self.loop:
+                m += np.roll(m, k, axis=0)[:, ::-1] * gain
+            else:
+                m[k:] += m[:-k][:, ::-1] * gain
+        if not self.loop:
+            m *= np.minimum(1, (self.seconds - np.arange(self.n) / R) / fade)[:, None]
         m = np.tanh(m * 1.3)
-        m *= 0.8 / np.abs(m).max()
+        m *= 0.8 if peak is None else peak / np.abs(m).max()
+        if self.loop:
+            p = int(PAD * R)
+            m = np.concatenate([m[-p:], m, m[:p]])
         wavfile.write(path, R, (m * 32767).astype("int16"))
