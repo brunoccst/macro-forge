@@ -59,6 +59,18 @@ From adb: `am start -n <application_id>/macroforge.MainActivity --es page macros
 `--es run <macro> --es params "name=value"` to start a macro; `adb logcat -s MacroForge` for
 the log.
 
+### Picking and running a macro
+
+Pick a macro in the app, set its options, select it, and start it from the floating buttons over the game.
+
+[![The Macros page: a macro is picked, an option changed and the macro selected, then started over the game, and a message says how it went](media/picking-a-macro.webp)](https://brunoccst.github.io/macro-forge/#picking-a-macro)
+
+[▶ Play it with sound](https://brunoccst.github.io/macro-forge/#picking-a-macro)
+
+| Pick a macro | Set its options | Select it | It runs and says how it went |
+|---|---|---|---|
+| ![Pick a macro](media/picking-a-macro-1.jpg) | ![Set its options](media/picking-a-macro-2.jpg) | ![Select it](media/picking-a-macro-3.jpg) | ![It runs and says how it went](media/picking-a-macro-4.jpg) |
+
 ### Templates captured with Claude
 
 The connector's `save_template` saves a box of the current screen as a template in the app's
@@ -84,6 +96,14 @@ opens them again, for example to press ■, and they stay open. When both are ov
 macro, after Claude alone only if they were open before. Claude's control doesn't fold them during a recording.
 
 Code: `ControlRing.kt`, `ControlsOverlay.kt`, `SpinnerRing.kt`.
+
+[![The floating buttons over a game: a macro starts, is paused and stopped, Claude takes control and a run is recorded, and the ring round the handle changes colour](media/floating-controls.webp)](https://brunoccst.github.io/macro-forge/#floating-controls)
+
+[▶ Play it with sound](https://brunoccst.github.io/macro-forge/#floating-controls)
+
+| Blue: a macro is running | Amber: paused | Orange: Claude is controlling the game | Red: a run is being recorded |
+|---|---|---|---|
+| ![Blue: a macro is running](media/floating-controls-1.jpg) | ![Amber: paused](media/floating-controls-2.jpg) | ![Orange: Claude is controlling the game](media/floating-controls-3.jpg) | ![Red: a run is being recorded](media/floating-controls-4.jpg) |
 
 ### The floating buttons fit the screen
 
@@ -243,6 +263,14 @@ user's relay, a small Cloudflare Worker on their own account ([relay/README.md](
 - `ClaudePrompt.kt`: what Claude is told about the game (game.yaml `claude`).
 - Tokens: a phone token (app → relay) and a connector token (Claude → relay), 256-bit random,
   stored encrypted with an Android Keystore AES key (`ClaudeSettings.kt`), never logged.
+
+[![A chat asks Claude to roll a die until it shows a six; Claude takes screenshots, taps the game's button and reports the result](media/claude-connector.webp)](https://brunoccst.github.io/macro-forge/#claude-connector)
+
+[▶ Play it with sound](https://brunoccst.github.io/macro-forge/#claude-connector)
+
+| Claude takes a screenshot | It taps and reads the result | It keeps going | It says when it is done |
+|---|---|---|---|
+| ![Claude takes a screenshot](media/claude-connector-1.jpg) | ![It taps and reads the result](media/claude-connector-2.jpg) | ![It keeps going](media/claude-connector-3.jpg) | ![It says when it is done](media/claude-connector-4.jpg) |
 
 ### The logic pack
 

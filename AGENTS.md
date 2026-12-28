@@ -36,6 +36,7 @@ Run these from the repository root.
 | Check that every YAML file parses | `python tools/macroforge_pack.py --root . --check-yaml` |
 | Build the starter's macro pack | `python tools/macroforge_pack.py --root starter -o macros.zip` |
 | Relay tests (no Cloudflare account needed) | `cd relay && npm test` |
+| Make a demo again (needs Playwright, ffmpeg, numpy, scipy) | `node tools/demo/film.js docs/media/<demo>` |
 
 - Before every commit, run the commands for the parts you changed, and they MUST pass:
   `android/` → the two gradle commands; `tools/` or any YAML → the pytest and `--check-yaml`
@@ -60,6 +61,8 @@ Run these from the repository root.
 | `docs/game-profile.md` | The `game.yaml` fields |
 | `docs/android-app.md` | The Android app |
 | `.github/workflows/` | CI, and reusable workflows game apps call (`app-build.yml`, `app-release.yml`, `macro-pack.yml`, `release-cleanup.yml`) |
+| `docs/media/` | The mock demos: `<demo>/scene.js` and `sound.py`, and the files made from them |
+| `tools/demo/` | Draws, scores and films the demos; a game app can use it on its own `docs/media/` |
 | `docs/templates/feature.md` | The template every feature doc follows (rule 5.5) |
 | `.claude/skills/<name>/SKILL.md` | Step-by-step procedures (section 7) |
 
@@ -88,7 +91,8 @@ links to or waits for a game app.
   tests, data, examples or commit messages.
 - Examples use the made-up starter game only.
 - Kotlin packages stay neutral (`macroforge`, `macroforge.logic`, `starter`).
-- NEVER write personal names or nicknames anywhere in the repository. Write "the user".
+- NEVER write personal names or nicknames anywhere in the repository. Write "the user". The one
+  exception is the address of this repository or of its GitHub Pages site.
 - Comments say what the code below does. They never explain how a particular game works.
 
 ### 5.2 Public repository: privacy and copyright
@@ -126,7 +130,7 @@ CI step that checks every YAML file.
   one more subject. A change that changes behaviour fixes every document that describes it, in the
   same pull request.
 - Dated notes (YYYY-MM-DD) go in `History`, newest first; trim a note once it is superseded.
-- Use relative links, write "the user", and put no images in docs.
+- Use relative links and write "the user". The only images in docs are the demos of rule 5.7.
 - `python -m pytest -q tools/tests` checks the headings.
 
 ### 5.6 Never guess on screen
@@ -138,6 +142,22 @@ CI step that checks every YAML file.
   battle that started during the search).
 - A position read can look clear and still be wrong. Reject a jump that the last movement can't
   explain.
+
+### 5.7 Every change is shown
+
+- Show the user every change with mock pictures, motion and sound, and wait for their approval before
+  it merges. A change nobody can see or hear (a test fix, say) shows its result, such as the log
+  before and after.
+- The pull request carries the same in its "See the change" section
+  (`.github/pull_request_template.md`), so that a reviewer can check it there.
+- Every feature has a demo in `docs/media/`, shown in the section of the doc that explains it, for
+  people reading the repository. A new or changed feature updates its demo in the same pull request.
+- A demo is drawn by its `scene.js` and scored by its `sound.py`: mock art and music made for this
+  project, close to how the real thing looks and sounds, never a screenshot or a game's asset. It uses
+  the made-up starter game, and the app's own buttons and words (taken from the code).
+- Files: WebP (no sound, at most 2 MB), MP4 (with sound, at most 1.5 MB) and JPG stills. A video in a
+  repository does not play on GitHub, so `docs/index.html` (GitHub Pages) has a player for each.
+  `python -m pytest -q tools/tests` checks the files.
 
 ## 6. How a change reaches the phone
 
@@ -181,5 +201,6 @@ other agent MUST open the matching `SKILL.md` and follow its steps in order.
 - [ ] The purchase guard is untouched or stricter (5.3).
 - [ ] A broken file still fails on its own (5.4).
 - [ ] No blind taps; a missing element is reported (5.6).
+- [ ] The user saw the change (pictures, motion, sound) and approved it; its demo is up to date (5.7).
 - [ ] Docs in `docs/` match the change (macro format, profile fields, app behaviour) and follow the template (5.5).
 - [ ] If you learned a new lasting rule from the user, you added it to this file.
