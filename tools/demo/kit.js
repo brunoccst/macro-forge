@@ -154,8 +154,9 @@ function logLine(s) {
   box(W - 12 - w, H - 46, w, 34, 10, "rgba(10,18,48,.82)");
   txt(s, W - 26, H - 23, 18, "#fff", "right");
 }
-/** The end-of-run card; [k] 0..1 fades it in. */
-function outcome(k, app, title, lines) {
+/** The end-of-run card; [k] 0..1 fades it in, [ok] false draws it in the colour of a run that failed. */
+function outcome(k, app, title, lines, ok = true) {
+  const accent = ok ? "#6FCF97" : "#EB5757";
   if (k <= 0) return;
   c.save();
   c.fillStyle = `rgba(3,6,18,${0.45 * ez(k)})`;
@@ -164,11 +165,11 @@ function outcome(k, app, title, lines) {
   const h = 176 + lines.length * 34,
     x = 340,
     y = (H - h) / 2 + (1 - ez(k)) * 24;
-  box(x, y, 600, h, 20, "#0D1426", "#6FCF97", 3);
+  box(x, y, 600, h, 20, "#0D1426", accent, 3);
   txt(app, x + 30, y + 36, 17, "#B4C8F0");
   // a long title gets smaller, so that it stays inside the card
   c.font = `bold 24px ${SANS}`;
-  txt(title, x + 30, y + 72, Math.min(24, (24 * 540) / c.measureText(title).width), "#6FCF97", "left", true);
+  txt(title, x + 30, y + 72, Math.min(24, (24 * 540) / c.measureText(title).width), accent, "left", true);
   lines.forEach((l, i) => txt(l, x + 30, y + 110 + i * 34, 19, "#EEF0F4"));
   box(x + 270, y + h - 62, 170, 42, 21, "#1A2440");
   txt("Statistics", x + 355, y + h - 35, 18, "#B4C8F0", "center", true);

@@ -20,6 +20,14 @@ The easiest way to make one: in a Claude chat with the phone connector, ask for 
 macro that ..."). Claude looks at the screens, captures templates, writes the YAML, runs it and
 fixes it from the stop reason.
 
+[![The starter macro's file beside the game: each line lights up as the app runs it](media/writing-a-macro.webp)](https://brunoccst.github.io/macro-forge/#writing-a-macro)
+
+[▶ Play it with sound](https://brunoccst.github.io/macro-forge/#writing-a-macro)
+
+| The options | The game's own step | It repeats | It stops |
+|---|---|---|---|
+| ![The options](media/writing-a-macro-1.jpg) | ![The game's own step](media/writing-a-macro-2.jpg) | ![It repeats](media/writing-a-macro-3.jpg) | ![It stops](media/writing-a-macro-4.jpg) |
+
 ## Reference
 
 ### The format
