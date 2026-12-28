@@ -20,25 +20,19 @@ its option, start, pause and stop it.
 
 [![A visitor opens the floating menu, picks a macro, sets its option and starts it; the die is rolled until a six comes up and a message says how it went](docs/media/clickable-menu.webp)](https://brunoccst.github.io/macro-forge/try/)
 
-[▶ Try it](https://brunoccst.github.io/macro-forge/try/) · [watch it with sound](https://brunoccst.github.io/macro-forge/#clickable-menu)
+[▶ Try it](https://brunoccst.github.io/macro-forge/try/)
 
 **The floating buttons.** The round handle's ring says what is going on: blue while a macro runs, amber when paused, orange while Claude plays, red while a run is recorded.
 
 [![The floating buttons over a game: a macro starts, is paused and stopped, Claude takes control and a run is recorded, and the ring round the handle changes colour](docs/media/floating-controls.webp)](https://brunoccst.github.io/macro-forge/#floating-controls)
 
-[▶ Play it with sound](https://brunoccst.github.io/macro-forge/#floating-controls)
-
 **Picking a macro.** Pick a macro in the app, set its options, select it, and start it from the floating buttons over the game.
 
 [![The Macros page: a macro is picked, an option changed and the macro selected, then started over the game, and a message says how it went](docs/media/picking-a-macro.webp)](https://brunoccst.github.io/macro-forge/#picking-a-macro)
 
-[▶ Play it with sound](https://brunoccst.github.io/macro-forge/#picking-a-macro)
-
 **Claude playing through the phone connector.** Ask in a Claude chat, and Claude looks at the phone's screen and taps for you.
 
 [![A chat asks Claude to roll a die until it shows a six; Claude takes screenshots, taps the game's button and reports the result](docs/media/claude-connector.webp)](https://brunoccst.github.io/macro-forge/#claude-connector)
-
-[▶ Play it with sound](https://brunoccst.github.io/macro-forge/#claude-connector)
 
 **More demos**, each in the doc that explains the feature:
 
@@ -62,9 +56,9 @@ its option, start, pause and stop it.
 - `tools/macroforge_pack.py`: checks a game's macros and builds the macro pack the app downloads
   (`python tools/macroforge_pack.py --root <game repo> -o macros.zip`).
 - `tools/demo`: draws and films the mock demos in `docs/media` (`node tools/demo/film.js docs/media/<demo>`).
-- `docs/try`: a clickable page where a visitor runs a made-up macro. `menu.js`, `menu.css` and `sound.js` know no
+- `docs/try`: a clickable page where a visitor runs a made-up macro. `menu.js` and `menu.css` know no
   game, so a game app can copy them into its own page (`menu.js` starts with what it needs); `quest.js` is the starter
-  game's part. `python docs/try/sounds.py` makes its sounds again, `node docs/media/clickable-menu/record.js` its demo.
+  game's part. `node docs/media/clickable-menu/record.js` films its demo.
 - `AGENTS.md`: the rules every agent (and contributor) follows here.
 - `.claude/skills/capture-templates`: a Claude skill that captures missing screen templates from
   the live phone through the connector.

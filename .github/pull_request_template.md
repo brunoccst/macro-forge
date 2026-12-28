@@ -2,7 +2,7 @@
 
 ## See the change
 
-<!-- Mock pictures, motion and sound of what changed, before and after (AGENTS.md 5.7). Show pictures
+<!-- Mock pictures and motion of what changed, before and after (AGENTS.md 5.7). Show pictures
 inline with https://raw.githubusercontent.com/<repository>/<commit>/docs/media/<file>. -->
 
 | Before | After |

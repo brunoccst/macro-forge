@@ -1,6 +1,6 @@
-// Films the clickable page itself (docs/try): a visitor's taps, frame by frame, and the sounds the page reported.
-// `node docs/media/clickable-menu/record.js` writes docs/media/clickable-menu.webp, .mp4 and -1..-4.jpg.
-// Needs Playwright, ffmpeg, and Python with numpy and scipy.
+// Films the clickable page itself (docs/try): a visitor's taps, frame by frame.
+// `node docs/media/clickable-menu/record.js` writes docs/media/clickable-menu.webp and -1..-4.jpg.
+// Needs Playwright and ffmpeg.
 const { chromium } = require("playwright");
 const { execFileSync } = require("child_process");
 const fs = require("fs");
@@ -39,7 +39,6 @@ const STILLS = [3.0, 6.0, 12.4, 17.5];
       const b = await target.boundingBox();
       tap = { at: t, x: b.x + b.width / 2, y: b.y + b.height / 2 };
       await target.click({ force: true });
-      await page.evaluate(() => window.filming.tap());
     }
     await page.evaluate(({ tap, t, dt }) => {
       window.filming.step(dt);
@@ -51,21 +50,12 @@ const STILLS = [3.0, 6.0, 12.4, 17.5];
     await page.screenshot({ path: file, type: "jpeg", quality: 93 });
     if (t >= STILLS[still]) fs.copyFileSync(file, path.join(tmp, `still${++still}.jpg`));
   }
-  const heard = [...(await page.evaluate(() => window.filming.heard)), [SECONDS, "end"]];
   await browser.close();
 
   const ff = (...a) => execFileSync("ffmpeg", ["-v", "error", "-y", ...a], { stdio: "inherit" });
   const frames = ["-framerate", String(FPS), "-i", path.join(tmp, "%04d.jpg")];
-  const json = path.join(tmp, "heard.json"), wav = path.join(tmp, "sound.wav");
-  fs.writeFileSync(json, JSON.stringify(heard));
-  execFileSync("python3", [path.join(root, "try/sounds.py"), "mix", json, wav], {
-    stdio: "inherit",
-    env: { ...process.env, PYTHONDONTWRITEBYTECODE: "1" },
-  });
   ff(...frames, "-vf", "fps=12,scale=800:-1:flags=lanczos", "-c:v", "libwebp_anim", "-q:v", "60",
     "-compression_level", "5", "-loop", "0", out + ".webp");
-  ff(...frames, "-i", wav, "-vf", "scale=960:-2", "-c:v", "libx264", "-crf", "26", "-preset", "slow",
-    "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", "-shortest", out + ".mp4");
   STILLS.forEach((_, i) =>
     ff("-i", path.join(tmp, `still${i + 1}.jpg`), "-vf", "scale=640:-1:flags=lanczos", "-q:v", "4", `${out}-${i + 1}.jpg`));
   fs.rmSync(tmp, { recursive: true });

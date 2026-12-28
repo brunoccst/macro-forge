@@ -1,8 +1,8 @@
 // Films a demo: node tools/demo/film.js docs/media/<name> [--art <folder with the overlay_* drawables>]
-// The demo folder holds scene.js (window.DEMO and frame(t)) and sound.py (its music, using demo_sound.py here).
+// The demo folder holds scene.js (window.DEMO and frame(t)).
 // A file ../shared/art.js, when there is one, is loaded before the scene: what a repository's demos share.
-// Writes next to the folder: <name>.webp (no sound), <name>.mp4 (with sound) and <name>-1.jpg, -2.jpg, ...
-// Needs Playwright, ffmpeg, and Python with numpy and scipy.
+// Writes next to the folder: <name>.webp and <name>-1.jpg, -2.jpg, ...
+// Needs Playwright and ffmpeg.
 const { chromium } = require("playwright");
 const { execFileSync } = require("child_process");
 const fs = require("fs");
@@ -60,15 +60,12 @@ function overlayArt(dir) {
 
   const ff = (...a) => execFileSync("ffmpeg", ["-v", "error", "-y", ...a], { stdio: "inherit" });
   const frames = ["-framerate", String(FPS), "-i", path.join(tmp, "%04d.jpg")];
-  const wav = path.join(tmp, "sound.wav");
-  execFileSync("python3", [path.join(demo, "sound.py"), wav], {
-    stdio: "inherit",
-    env: { ...process.env, PYTHONPATH: __dirname, PYTHONDONTWRITEBYTECODE: "1" },
-  });
-  ff(...frames, "-vf", "fps=12,scale=800:-1:flags=lanczos", "-c:v", "libwebp_anim", "-q:v", "60",
-    "-compression_level", "5", "-loop", "0", out + ".webp");
-  ff(...frames, "-i", wav, "-vf", "scale=960:-2", "-c:v", "libx264", "-crf", "26", "-preset", "slow",
-    "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", "-shortest", out + ".mp4");
+  // a long or busy demo is encoded again at a lower quality until it fits the 2 MB a demo may weigh
+  for (const q of [60, 50, 40]) {
+    ff(...frames, "-vf", "fps=12,scale=800:-1:flags=lanczos", "-c:v", "libwebp_anim", "-q:v", String(q),
+      "-compression_level", "5", "-loop", "0", out + ".webp");
+    if (fs.statSync(out + ".webp").size <= 2_000_000) break;
+  }
   stills.forEach((_, i) =>
     ff("-i", path.join(tmp, `still${i + 1}.jpg`), "-vf", "scale=640:-1:flags=lanczos", "-q:v", "4", `${out}-${i + 1}.jpg`));
   fs.rmSync(tmp, { recursive: true });

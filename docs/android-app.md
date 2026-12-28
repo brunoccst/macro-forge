@@ -65,8 +65,6 @@ Pick a macro in the app, set its options, select it, and start it from the float
 
 [![The Macros page: a macro is picked, an option changed and the macro selected, then started over the game, and a message says how it went](media/picking-a-macro.webp)](https://brunoccst.github.io/macro-forge/#picking-a-macro)
 
-[▶ Play it with sound](https://brunoccst.github.io/macro-forge/#picking-a-macro)
-
 | Pick a macro | Set its options | Select it | It runs and says how it went |
 |---|---|---|---|
 | ![Pick a macro](media/picking-a-macro-1.jpg) | ![Set its options](media/picking-a-macro-2.jpg) | ![Select it](media/picking-a-macro-3.jpg) | ![It runs and says how it went](media/picking-a-macro-4.jpg) |
@@ -76,8 +74,6 @@ Pick a macro in the app, set its options, select it, and start it from the float
 When a macro ends, one card over the game says how it went (System → Settings → *Outcome message* turns it off). Its *Statistics* button opens the macro's page, with every run it kept.
 
 [![A run ends with a card that says how it went; its Statistics button opens the macro's runs](media/run-summary.webp)](https://brunoccst.github.io/macro-forge/#run-summary)
-
-[▶ Play it with sound](https://brunoccst.github.io/macro-forge/#run-summary)
 
 | The card | The macro's numbers | Runs per day | How the runs ended |
 |---|---|---|---|
@@ -89,8 +85,6 @@ System → Settings → *Daily schedule* runs one macro every day, a few minutes
 
 [![The daily schedule is switched on; after the game's daily reset the macro starts by itself and leaves its result](media/daily-schedule.webp)](https://brunoccst.github.io/macro-forge/#daily-schedule)
 
-[▶ Play it with sound](https://brunoccst.github.io/macro-forge/#daily-schedule)
-
 | Set it up | Wait for the reset | It starts | The result |
 |---|---|---|---|
 | ![Set it up](media/daily-schedule-1.jpg) | ![Wait for the reset](media/daily-schedule-2.jpg) | ![It starts](media/daily-schedule-3.jpg) | ![The result](media/daily-schedule-4.jpg) |
@@ -100,8 +94,6 @@ System → Settings → *Daily schedule* runs one macro every day, a few minutes
 The app never buys anything. A tap by Claude on a screen that offers a purchase is refused, and a macro that finds the shop or a purchase popup stops without tapping there ([game-profile.md](game-profile.md), `safety:`). Code: `ClaudeSafety.kt`, `Runner.kt`.
 
 [![A shop's purchase popup is on screen: Claude's tap is refused, and a macro cancels, closes the shop and stops](media/purchase-guard.webp)](https://brunoccst.github.io/macro-forge/#purchase-guard)
-
-[▶ Play it with sound](https://brunoccst.github.io/macro-forge/#purchase-guard)
 
 | Claude's tap is refused | The reason Claude gets | A macro closes the shop | The run says why it stopped |
 |---|---|---|---|
@@ -135,8 +127,6 @@ Code: `ControlRing.kt`, `ControlsOverlay.kt`, `SpinnerRing.kt`.
 
 [![The floating buttons over a game: a macro starts, is paused and stopped, Claude takes control and a run is recorded, and the ring round the handle changes colour](media/floating-controls.webp)](https://brunoccst.github.io/macro-forge/#floating-controls)
 
-[▶ Play it with sound](https://brunoccst.github.io/macro-forge/#floating-controls)
-
 | Blue: a macro is running | Amber: paused | Orange: Claude is controlling the game | Red: a run is being recorded |
 |---|---|---|---|
 | ![Blue: a macro is running](media/floating-controls-1.jpg) | ![Amber: paused](media/floating-controls-2.jpg) | ![Orange: Claude is controlling the game](media/floating-controls-3.jpg) | ![Red: a run is being recorded](media/floating-controls-4.jpg) |
@@ -164,8 +154,6 @@ Nothing to do for logic-only changes: a dev build loads the new logic pack by it
 Macros reach the phone the same way ([The macro library](#the-macro-library)).
 
 [![A macro and then a piece of app logic are changed and pushed, and the phone takes each without installing anything](media/updates.webp)](https://brunoccst.github.io/macro-forge/#updates)
-
-[▶ Play it with sound](https://brunoccst.github.io/macro-forge/#updates)
 
 | A macro is pushed | The phone has it | Logic is pushed | The next run uses it |
 |---|---|---|---|
@@ -317,8 +305,6 @@ user's relay, a small Cloudflare Worker on their own account ([relay/README.md](
   stored encrypted with an Android Keystore AES key (`ClaudeSettings.kt`), never logged.
 
 [![A chat asks Claude to roll a die until it shows a six; Claude takes screenshots, taps the game's button and reports the result](media/claude-connector.webp)](https://brunoccst.github.io/macro-forge/#claude-connector)
-
-[▶ Play it with sound](https://brunoccst.github.io/macro-forge/#claude-connector)
 
 | Claude takes a screenshot | It taps and reads the result | It keeps going | It says when it is done |
 |---|---|---|---|

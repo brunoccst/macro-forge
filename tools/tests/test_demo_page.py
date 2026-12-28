@@ -1,4 +1,4 @@
-"""The clickable page (docs/try): its button pictures are the app's own, and every sound it asks for is there."""
+"""The clickable page (docs/try): its button pictures are the app's own, and every file it asks for is there."""
 import re
 from pathlib import Path
 
@@ -15,10 +15,6 @@ def test_buttons_are_the_apps():
         assert re.findall(r' d="([^"]*)"', picture.read_text()) == app, f"{picture.name} is not the app's button"
 
 
-def test_sounds_and_scripts_are_there():
-    quest = (TRY / "quest.js").read_text()
-    clips, loops = re.search(r"clips: \[(.*?)\], loops: \{(.*?)\}", quest).groups()
-    for name in re.findall(r'"(\w+)"', clips) + re.findall(r"(\w+):", loops):
-        assert (TRY / "sound" / f"{name}.mp3").stat().st_size, name
+def test_scripts_and_pictures_are_there():
     for name in re.findall(r'(?:src|href)="([\w./]+\.(?:js|css|svg))"', (TRY / "index.html").read_text()):
         assert (TRY / name).exists(), name

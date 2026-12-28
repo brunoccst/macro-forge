@@ -4,7 +4,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 MEDIA = ROOT / "docs" / "media"
-MAX_BYTES = {".webp": 2_000_000, ".mp4": 1_500_000, ".jpg": 200_000, ".png": 200_000}
+MAX_BYTES = {".webp": 2_000_000, ".jpg": 200_000, ".png": 200_000}
 
 
 def test_demo_media():

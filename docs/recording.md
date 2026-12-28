@@ -67,8 +67,6 @@ step (`logic/Replay.kt`, part of the logic pack):
 
 [![A run is recorded while the user plays it by hand, given a name, and played back from My macros](media/recording.webp)](https://brunoccst.github.io/macro-forge/#recording)
 
-[▶ Play it with sound](https://brunoccst.github.io/macro-forge/#recording)
-
 | Play it by hand | Name it | Replayed | The outcome |
 |---|---|---|---|
 | ![Play it by hand](media/recording-1.jpg) | ![Name it](media/recording-2.jpg) | ![Replayed](media/recording-3.jpg) | ![The outcome](media/recording-4.jpg) |
@@ -90,8 +88,6 @@ Connector tools:
 A macro that does not find what it expected saves a screenshot and reports it:
 
 [![The chest is not at its stored spot: the macro saves a screenshot, searches for it and says so in the outcome](media/missing-element.webp)](https://brunoccst.github.io/macro-forge/#missing-element)
-
-[▶ Play it with sound](https://brunoccst.github.io/macro-forge/#missing-element)
 
 | At the stored spot | The screenshot | The search | The report |
 |---|---|---|---|
