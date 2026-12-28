@@ -63,7 +63,7 @@ the log.
 
 Pick a macro in the app, set its options, select it, and start it from the floating buttons over the game.
 
-[![The Macros page: a macro is picked, an option changed and the macro selected, then started over the game, and a message says how it went](media/picking-a-macro.webp)](https://brunoccst.github.io/macro-forge/#picking-a-macro)
+![The Macros page: a macro is picked, an option changed and the macro selected, then started over the game, and a message says how it went](media/picking-a-macro.webp)
 
 | Pick a macro | Set its options | Select it | It runs and says how it went |
 |---|---|---|---|
@@ -73,7 +73,7 @@ Pick a macro in the app, set its options, select it, and start it from the float
 
 When a macro ends, one card over the game says how it went (System → Settings → *Outcome message* turns it off). Its *Statistics* button opens the macro's page, with every run it kept.
 
-[![A run ends with a card that says how it went; its Statistics button opens the macro's runs](media/run-summary.webp)](https://brunoccst.github.io/macro-forge/#run-summary)
+![A run ends with a card that says how it went; its Statistics button opens the macro's runs](media/run-summary.webp)
 
 | The card | The macro's numbers | Runs per day | How the runs ended |
 |---|---|---|---|
@@ -83,7 +83,7 @@ When a macro ends, one card over the game says how it went (System → Settings 
 
 System → Settings → *Daily schedule* runs one macro every day, a few minutes after the game's daily reset, with its own saved options. Screen capture must be on. Code: `DailySchedule.kt`.
 
-[![The daily schedule is switched on; after the game's daily reset the macro starts by itself and leaves its result](media/daily-schedule.webp)](https://brunoccst.github.io/macro-forge/#daily-schedule)
+![The daily schedule is switched on; after the game's daily reset the macro starts by itself and leaves its result](media/daily-schedule.webp)
 
 | Set it up | Wait for the reset | It starts | The result |
 |---|---|---|---|
@@ -93,7 +93,7 @@ System → Settings → *Daily schedule* runs one macro every day, a few minutes
 
 The app never buys anything. A tap by Claude on a screen that offers a purchase is refused, and a macro that finds the shop or a purchase popup stops without tapping there ([game-profile.md](game-profile.md), `safety:`). Code: `ClaudeSafety.kt`, `Runner.kt`.
 
-[![A shop's purchase popup is on screen: Claude's tap is refused, and a macro cancels, closes the shop and stops](media/purchase-guard.webp)](https://brunoccst.github.io/macro-forge/#purchase-guard)
+![A shop's purchase popup is on screen: Claude's tap is refused, and a macro cancels, closes the shop and stops](media/purchase-guard.webp)
 
 | Claude's tap is refused | The reason Claude gets | A macro closes the shop | The run says why it stopped |
 |---|---|---|---|
@@ -125,7 +125,7 @@ macro, after Claude alone only if they were open before. Claude's control doesn'
 
 Code: `ControlRing.kt`, `ControlsOverlay.kt`, `SpinnerRing.kt`.
 
-[![The floating buttons over a game: a macro starts, is paused and stopped, Claude takes control and a run is recorded, and the ring round the handle changes colour](media/floating-controls.webp)](https://brunoccst.github.io/macro-forge/#floating-controls)
+![The floating buttons over a game: a macro starts, is paused and stopped, Claude takes control and a run is recorded, and the ring round the handle changes colour](media/floating-controls.webp)
 
 | Blue: a macro is running | Amber: paused | Orange: Claude is controlling the game | Red: a run is being recorded |
 |---|---|---|---|
@@ -153,7 +153,7 @@ Nothing to do for logic-only changes: a dev build loads the new logic pack by it
 
 Macros reach the phone the same way ([The macro library](#the-macro-library)).
 
-[![A macro and then a piece of app logic are changed and pushed, and the phone takes each without installing anything](media/updates.webp)](https://brunoccst.github.io/macro-forge/#updates)
+![A macro and then a piece of app logic are changed and pushed, and the phone takes each without installing anything](media/updates.webp)
 
 | A macro is pushed | The phone has it | Logic is pushed | The next run uses it |
 |---|---|---|---|
@@ -304,7 +304,7 @@ user's relay, a small Cloudflare Worker on their own account ([relay/README.md](
 - Tokens: a phone token (app → relay) and a connector token (Claude → relay), 256-bit random,
   stored encrypted with an Android Keystore AES key (`ClaudeSettings.kt`), never logged.
 
-[![A chat asks Claude to roll a die until it shows a six; Claude takes screenshots, taps the game's button and reports the result](media/claude-connector.webp)](https://brunoccst.github.io/macro-forge/#claude-connector)
+![A chat asks Claude to roll a die until it shows a six; Claude takes screenshots, taps the game's button and reports the result](media/claude-connector.webp)
 
 | Claude takes a screenshot | It taps and reads the result | It keeps going | It says when it is done |
 |---|---|---|---|

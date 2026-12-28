@@ -65,7 +65,7 @@ step (`logic/Replay.kt`, part of the logic pack):
 - Every tap goes through the purchase guard, and the run stops if the shop or a purchase popup is on screen.
 - A move made with more than one finger is played with one.
 
-[![A run is recorded while the user plays it by hand, given a name, and played back from My macros](media/recording.webp)](https://brunoccst.github.io/macro-forge/#recording)
+![A run is recorded while the user plays it by hand, given a name, and played back from My macros](media/recording.webp)
 
 | Play it by hand | Name it | Replayed | The outcome |
 |---|---|---|---|
@@ -87,7 +87,7 @@ Connector tools:
 
 A macro that does not find what it expected saves a screenshot and reports it:
 
-[![The chest is not at its stored spot: the macro saves a screenshot, searches for it and says so in the outcome](media/missing-element.webp)](https://brunoccst.github.io/macro-forge/#missing-element)
+![The chest is not at its stored spot: the macro saves a screenshot, searches for it and says so in the outcome](media/missing-element.webp)
 
 | At the stored spot | The screenshot | The search | The report |
 |---|---|---|---|

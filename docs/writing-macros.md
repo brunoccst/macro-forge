@@ -20,7 +20,7 @@ The easiest way to make one: in a Claude chat with the phone connector, ask for 
 macro that ..."). Claude looks at the screens, captures templates, writes the YAML, runs it and
 fixes it from the stop reason.
 
-[![The starter macro's file beside the game: each line lights up as the app runs it](media/writing-a-macro.webp)](https://brunoccst.github.io/macro-forge/#writing-a-macro)
+![The starter macro's file beside the game: each line lights up as the app runs it](media/writing-a-macro.webp)
 
 | The options | The game's own step | It repeats | It stops |
 |---|---|---|---|
