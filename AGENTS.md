@@ -61,7 +61,7 @@ Run these from the repository root.
 | `docs/game-profile.md` | The `game.yaml` fields |
 | `docs/android-app.md` | The Android app |
 | `.github/workflows/` | CI, and reusable workflows game apps call (`app-build.yml`, `app-release.yml`, `macro-pack.yml`, `release-cleanup.yml`) |
-| `docs/media/` | The mock demos: `<demo>/scene.js` and `sound.py` (or `record.js` for a filmed page), and the files made from them |
+| `docs/media/` | The mock demos: `<demo>/scene.js` and `sound.py` (or `record.js` for a filmed page), and the files made from them. `shared/art.js`, when there is one, is loaded before each scene |
 | `docs/try/` | The clickable demo page: `menu.js`, `menu.css`, `sound.js` (no game names, copied by game apps) and the starter game's `quest.js` |
 | `tools/demo/` | Draws, scores and films the demos; a game app can use it on its own `docs/media/` |
 | `docs/templates/feature.md` | The template every feature doc follows (rule 5.5) |

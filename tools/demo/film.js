@@ -1,5 +1,6 @@
 // Films a demo: node tools/demo/film.js docs/media/<name> [--art <folder with the overlay_* drawables>]
 // The demo folder holds scene.js (window.DEMO and frame(t)) and sound.py (its music, using demo_sound.py here).
+// A file ../shared/art.js, when there is one, is loaded before the scene: what a repository's demos share.
 // Writes next to the folder: <name>.webp (no sound), <name>.mp4 (with sound) and <name>-1.jpg, -2.jpg, ...
 // Needs Playwright, ffmpeg, and Python with numpy and scipy.
 const { chromium } = require("playwright");
@@ -43,6 +44,8 @@ function overlayArt(dir) {
   await page.setContent('<!doctype html><meta charset="utf-8"><canvas id="c"></canvas>');
   await page.evaluate((icons) => (window.ART = icons), overlayArt(art));
   await page.addScriptTag({ path: path.join(__dirname, "kit.js") });
+  const shared = path.join(demo, "..", "shared", "art.js");
+  if (fs.existsSync(shared)) await page.addScriptTag({ path: shared });
   await page.addScriptTag({ path: path.join(demo, "scene.js") });
   await page.evaluate(() => loadArt());
   const { seconds, stills } = await page.evaluate(() => window.DEMO);
