@@ -166,7 +166,9 @@ function outcome(k, app, title, lines) {
     y = (H - h) / 2 + (1 - ez(k)) * 24;
   box(x, y, 600, h, 20, "#0D1426", "#6FCF97", 3);
   txt(app, x + 30, y + 36, 17, "#B4C8F0");
-  txt(title, x + 30, y + 72, 24, "#6FCF97", "left", true);
+  // a long title gets smaller, so that it stays inside the card
+  c.font = `bold 24px ${SANS}`;
+  txt(title, x + 30, y + 72, Math.min(24, (24 * 540) / c.measureText(title).width), "#6FCF97", "left", true);
   lines.forEach((l, i) => txt(l, x + 30, y + 110 + i * 34, 19, "#EEF0F4"));
   box(x + 270, y + h - 62, 170, 42, 21, "#1A2440");
   txt("Statistics", x + 355, y + h - 35, 18, "#B4C8F0", "center", true);
