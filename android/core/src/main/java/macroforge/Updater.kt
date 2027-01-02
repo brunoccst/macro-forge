@@ -133,12 +133,14 @@ object Updater {
             if (conn.responseCode != 200) throw IllegalStateException("GitHub answered ${conn.responseCode}")
             val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
             val body = json.optString("body")
+            val assets = json.getJSONArray("assets")
+            val all = (0 until assets.length()).map { assets.getJSONObject(it) }
+            // a branch whose macros alone changed has a pre-release with the macro pack only
+            val apk = all.firstOrNull { it.getString("name").endsWith(".apk") }
+                ?: throw IllegalStateException("no CI build published for branch '$branch' yet")
             val code = Regex("""versionCode:\s*(\d+)""").find(body)?.groupValues?.get(1)?.toLongOrNull()
                 ?: throw IllegalStateException("the build's notes carry no versionCode")
             val name = Regex("""versionName:\s*(\S+)""").find(body)?.groupValues?.get(1) ?: code.toString()
-            val assets = json.getJSONArray("assets")
-            val all = (0 until assets.length()).map { assets.getJSONObject(it) }
-            val apk = all.firstOrNull { it.getString("name").endsWith(".apk") } ?: throw IllegalStateException("the build has no APK")
             val logic = all.firstOrNull { it.getString("name") == "logic.zip" }?.getString("browser_download_url")
             val shell = Regex("""shell:\s*(\S+)""").find(body)?.groupValues?.get(1) ?: ""
             val commit = Regex("""commit:\s*([0-9a-f]+)""").find(body)?.groupValues?.get(1) ?: ""

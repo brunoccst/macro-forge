@@ -1,7 +1,8 @@
 name: macro-pack
 # Reusable: a game app's macro pack (tools/macroforge_pack.py): checks every macro, builds
-# macros.zip and publishes it as the pre-release "macros-<branch>", which phones following that
-# branch install by themselves (MacroLibrary.kt). Runs the pack tool of the caller's own core
+# macros.zip and publishes it in the branch's pre-release "dev-<branch>" (next to the app's dev
+# build), which phones following that branch install by themselves (MacroLibrary.kt). An older app
+# only reads "macros-<branch>": while that pre-release exists it is updated too. Runs the pack tool of the caller's own core
 # checkout (the submodule), so the tool matches the app's core.
 #
 #   jobs:
@@ -42,15 +43,42 @@ jobs:
         with:
           name: macros
           path: macros.zip
+  publish:
+    needs: pack
+    runs-on: ubuntu-latest
+    # one writer of a branch's pre-release at a time (app-build.yml uses the same group)
+    concurrency:
+      group: publish-${{ github.ref_name }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: macros
       - name: Publish the pack
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
           BRANCH: ${{ github.ref_name }}
           APP: ${{ inputs.app_name }}
         run: |
-          TAG="macros-$(echo "$BRANCH" | sed 's/[^A-Za-z0-9._-]/-/g')"
-          NOTES="Macro pack of \`$BRANCH\` (macros, templates, data) for the $APP app. Not an app release.
+          set -euo pipefail
+          NAME=$(echo "$BRANCH" | sed 's/[^A-Za-z0-9._-]/-/g')
+          TAG="dev-$NAME"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" macros.zip --clobber
+            # the app build's lines stay
+            NOTES=$(gh release view "$TAG" --json body --jq .body | tr -d '\r' | grep -v '^macros: ' || true)
+            gh release edit "$TAG" --prerelease --notes "$NOTES
+          macros: $GITHUB_SHA"
+          else
+            gh release create "$TAG" macros.zip --prerelease --target "$GITHUB_SHA" --title "Dev build: $BRANCH" \
+              --notes "Dev build of \`$BRANCH\` for the $APP app (not a release).
+          macros: $GITHUB_SHA"
+          fi
+          OLD="macros-$NAME"
+          if gh release view "$OLD" >/dev/null 2>&1; then
+            gh release delete "$OLD" --cleanup-tag -y 2>/dev/null || true
+            gh release create "$OLD" macros.zip --prerelease --target "$GITHUB_SHA" --title "Macros: $BRANCH" \
+              --notes "Macro pack of \`$BRANCH\` for an older build of the $APP app. Not an app release.
           commit: $GITHUB_SHA"
-          gh release delete "$TAG" --cleanup-tag -y 2>/dev/null || true
-          gh release create "$TAG" macros.zip --prerelease --target "$GITHUB_SHA" \
-            --title "Macros: $BRANCH" --notes "$NOTES"
+          fi

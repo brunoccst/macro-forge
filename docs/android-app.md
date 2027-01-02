@@ -164,7 +164,8 @@ Macros reach the phone the same way ([The macro library](#the-macro-library)).
 ### Updates and releases
 
 - **Dev builds** (`0.0.N-dev`): the game app's CI publishes every pushed branch's APK and logic
-  pack as the pre-release `dev-<branch>` (notes carry `shell:` and `commit:`). A dev build
+  pack in the pre-release `dev-<branch>`, next to the macro pack (notes carry `shell:`, `commit:`
+  and the pack's `macros:`). A dev build
   follows its branch (`BuildConfig.BRANCH`, normally `main`; System → Updates → *Build to
   follow* lists main and open pull requests' builds): it checks every 3 minutes while the
   connector is on and idle, on `update_app`, and on *Install the newest build*. When only the
@@ -185,25 +186,41 @@ Macros reach the phone the same way ([The macro library](#the-macro-library)).
   Android then answers yes by itself, for every build, until the app is uninstalled. A manual
   install the user starts leaves capture and the connector off until the user turns them on.
 - **Releases** (`vX.Y.Z`): a GitHub Release with the signed APK. Release builds check for a newer
-  release when they open (at most every 6 hours). They don't load logic packs, so stay on dev
-  builds to follow `main`. versionCode is derived from the version (1.2.3 → 10203).
+  release when they open (at most every 6 hours). A release carries the macro pack too, and that
+  app reads no other: its macros change only with a new release. They don't load logic packs, so
+  stay on dev builds to follow `main`. versionCode is derived from the version (1.2.3 → 10203).
+- **The releases page** settles at two entries: the latest official release and main's dev build.
+  An open pull request's build is listed too until it closes. The cleanup removes the rest.
+
+  ![A new release is published, older releases and stale builds are removed, and the download button gets the latest app](media/releases.webp)
+
+  | Before | A release and a cleanup | Two entries | The download |
+  |---|---|---|---|
+  | ![The releases page before](media/releases-1.jpg) | ![Stale entries going](media/releases-2.jpg) | ![Two entries are left](media/releases-3.jpg) | ![The download button gets the latest app](media/releases-4.jpg) |
+
 - **Signing:** one permanent key for every build, or Android refuses updates. Keep a backup.
 - **Workflows:** a game app calls this repo's reusable workflows instead of copying them:
-  `app-build.yml` (tests, dev build, logic pack), `macro-pack.yml` (the `macros-<branch>` pack),
-  `app-release.yml` (a release) and `release-cleanup.yml` (deletes a branch's `dev-`/`macros-`
-  pre-releases and tags when its pull request closes; run by hand, it sweeps every branch without
-  an open pull request). Each file's header shows the calling job. Signing comes from
+  `app-build.yml` (tests, dev build, logic pack), `macro-pack.yml` (the macro pack),
+  `app-release.yml` (a release) and `release-cleanup.yml` (deletes a branch's pre-releases and tags
+  when its pull request closes; run by hand, on a schedule or after a release, it sweeps every
+  branch without an open pull request, and can delete older releases). Each file's header shows the calling job. Signing comes from
   the secrets `ANDROID_KEYSTORE_B64` (the .p12 key, base64) and `ANDROID_KEYSTORE_PASSWORD`.
 
 ### The macro library
 
 Macros are **not** in the APK: the game app's CI packs `macros/<group>/*.yaml` with templates,
-data and game.yaml on every push and publishes `macros.zip` as the pre-release
-`macros-<branch>`. The app (`MacroLibrary.kt`) follows the same branch as its own updates (a
-release build: `main`), checks at most every 15 minutes (on opening the app, turning on capture,
-and while the connector is idle) and swaps a newer pack in between runs. So a macro fix reaches
-phones with a push, without an app release. The format is in
-[writing-macros.md](writing-macros.md).
+data and game.yaml into `macros.zip`. The app (`MacroLibrary.kt`) checks at most every 15 minutes
+(on opening the app, turning on capture, and while the connector is idle) and swaps a newer pack in
+between runs.
+
+| App | Where the pack comes from | A macro fix arrives |
+|---|---|---|
+| Dev build | `dev-<branch>` of the branch it follows, else `macros-<branch>`, else main's | with a push |
+| Release build | `macros.zip` of its own release `vX.Y.Z` | with the next release |
+
+`macros-<branch>` is the pre-release older app builds read. CI keeps updating it while it exists and
+never creates it, so it goes for good once deleted (`release-cleanup.yml`, `drop_main_macros`). The
+format is in [writing-macros.md](writing-macros.md).
 
 Users don't add macros themselves. Claude can save **custom** macros through the connector
 (`save_macro`, listed under My macros) as drafts; one that fits a group is then published to the
