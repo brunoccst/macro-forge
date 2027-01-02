@@ -86,8 +86,10 @@ object DevBuilds {
             val r = releases.getJSONObject(it)
             if (!r.optBoolean("prerelease")) return@mapNotNull null
             val assets = r.optJSONArray("assets") ?: JSONArray()
-            if ((0 until assets.length()).none { i -> assets.getJSONObject(i).optString("name").endsWith(".apk") }) return@mapNotNull null
-            parse(r.optString("name"), r.optString("tag_name"), r.optString("body"), r.optString("published_at"))
+            val apk = (0 until assets.length()).map { i -> assets.getJSONObject(i) }
+                .firstOrNull { a -> a.optString("name").endsWith(".apk") } ?: return@mapNotNull null
+            // a dev build's pre-release is updated in place: the APK's own time says when it was built
+            parse(r.optString("name"), r.optString("tag_name"), r.optString("body"), apk.optString("updated_at", r.optString("published_at")))
         }
         val pulls = get("https://api.github.com/repos/$REPO/pulls?state=open&per_page=100")
         val prs = (0 until pulls.length()).mapNotNull {

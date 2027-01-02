@@ -1,6 +1,6 @@
 name: app-release
 # Reusable: a game app's release. Builds the signed release APK and publishes the GitHub Release
-# <version> with it (docs/releases/<version>.md, when there is one, goes above the generated
+# <version> with it and the macro pack that app reads (docs/releases/<version>.md, when there is one, goes above the generated
 # notes). Run by hand, the release creates the tag on this commit, on main only.
 #
 #   on:
@@ -33,6 +33,14 @@ on:
       app_dir:
         type: string
         default: android/app
+      core_dir:
+        description: "Where the caller keeps macro-forge (its submodule)"
+        type: string
+        default: core
+      root:
+        description: "The game repo's folder with game.yaml and macros/"
+        type: string
+        default: .
     secrets:
       ANDROID_KEYSTORE_B64:
         required: true
@@ -65,6 +73,13 @@ jobs:
           if [ -z "$KEYSTORE_B64" ]; then echo "::error::ANDROID_KEYSTORE_B64 secret is required for releases"; exit 1; fi
           echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.p12"
           echo "ANDROID_KEYSTORE=$RUNNER_TEMP/release.p12" >> "$GITHUB_ENV"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build the macro pack
+        run: |
+          pip install pyyaml
+          python "${{ inputs.core_dir }}/tools/macroforge_pack.py" --root "${{ inputs.root }}" -o macros.zip --commit "$GITHUB_SHA" --branch "$TAG"
       - name: Build release APK
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -80,4 +95,4 @@ jobs:
         run: |
           notes="docs/releases/$TAG.md"
           if [ -f "$notes" ]; then extra=(--notes-file "$notes"); else extra=(); fi
-          gh release create "$TAG" "${{ inputs.apk_name }}" --target "$GITHUB_SHA" --title "$APP $TAG" --generate-notes "${extra[@]}"
+          gh release create "$TAG" "${{ inputs.apk_name }}" macros.zip --target "$GITHUB_SHA" --title "$APP $TAG" --generate-notes "${extra[@]}"

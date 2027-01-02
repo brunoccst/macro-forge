@@ -5,13 +5,17 @@ name: release-cleanup
 #
 # - On a pull request that closes (merged or not): deletes that branch's pre-releases, unless the
 #   branch is main or another open pull request still uses it. A later push recreates them.
-# - Run by hand (or on a schedule): a sweep. Deletes every branch pre-release whose branch is not
-#   main and has no open pull request. With old_releases, it also deletes the official releases
-#   older than the latest one (their version tags stay, so a release can be made again).
+# - Run by hand, on a schedule or after a release: a sweep. Deletes every branch pre-release whose
+#   branch is not main and has no open pull request, and leftover drafts of such pre-releases (by id:
+#   a draft can share its tag with a published one). With old_releases, it also deletes the official
+#   releases older than the latest one (their version tags stay, so a release can be made again).
+# - drop_main_macros deletes "macros-main", which only an older build of the app reads. Use it once
+#   every phone runs a build that reads the pack from "dev-main"; it refuses while "dev-main" has none.
 # - dry_run lists what would go and deletes nothing.
 #
 #   on:
 #     pull_request: {types: [closed]}
+#     schedule: [{cron: "40 6 * * *"}]
 #     workflow_dispatch:
 #       inputs:
 #         dry_run: {type: boolean, default: true}
@@ -42,6 +46,10 @@ on:
         description: "Sweep only: also delete official releases older than the latest (tags kept)"
         type: boolean
         default: false
+      drop_main_macros:
+        description: "Sweep only: also delete macros-main (no older app build is left)"
+        type: boolean
+        default: false
 jobs:
   cleanup:
     runs-on: ubuntu-latest
@@ -58,6 +66,7 @@ jobs:
           KEEP: ${{ inputs.keep_branches }}
           DRY_RUN: ${{ inputs.dry_run }}
           OLD_RELEASES: ${{ inputs.old_releases }}
+          DROP_MAIN_MACROS: ${{ inputs.drop_main_macros }}
         run: |
           set -euo pipefail
           # the same name the build workflows give a branch's tag
@@ -71,13 +80,15 @@ jobs:
           # branches still in use: the kept ones and every open pull request's head (this repo)
           keep=""
           for b in $KEEP; do keep="$keep $(tagname "$b")"; done
-          for b in $(gh pr list --state open --limit 1000 --json headRefName,isCrossRepository \
-                       --jq '.[] | select(.isCrossRepository | not) | .headRefName'); do
+          # listed into a variable first: if this fails, the run stops instead of deleting their builds
+          open=$(gh pr list --state open --limit 1000 --json headRefName,isCrossRepository \
+                   --jq '.[] | select(.isCrossRepository | not) | .headRefName')
+          for b in $open; do
             keep="$keep $(tagname "$b")"
           done
           in_use() { case " $keep " in *" $1 "*) return 0;; esac; return 1; }
 
-          releases=$(gh release list --limit 1000 --json tagName --jq '.[].tagName')
+          releases=$(gh release list --limit 1000 --exclude-drafts --json tagName --jq '.[].tagName')
 
           if [ "$EVENT" = "pull_request" ]; then
             name=$(tagname "$CLOSED_BRANCH")
@@ -89,6 +100,16 @@ jobs:
           fi
 
           # sweep
+          drafts=$(gh api "repos/$GH_REPO/releases?per_page=100" --jq '.[] | select(.draft) | "\(.id) \(.tag_name)"')
+          while read -r id tag; do
+            for p in $PREFIXES; do
+              case "$tag" in "$p"*)
+                if [ "$DRY_RUN" = "true" ]; then echo "would delete: draft $id ($tag)"
+                else echo "deleting: draft $id ($tag)"; gh api -X DELETE "repos/$GH_REPO/releases/$id" || echo "::warning::could not delete draft $id"; fi
+                break;;
+              esac
+            done
+          done <<< "$drafts"
           for tag in $releases; do
             for p in $PREFIXES; do
               case "$tag" in "$p"*)
@@ -97,8 +118,16 @@ jobs:
               esac
             done
           done
+          if [ "$DROP_MAIN_MACROS" = "true" ] && echo "$releases" | grep -qxF macros-main; then
+            if gh release view dev-main --json assets --jq '.assets[].name' | grep -qxF macros.zip; then
+              drop macros-main --cleanup-tag
+            else
+              echo "::error::dev-main has no macros.zip yet: macros-main stays"; exit 1
+            fi
+          fi
           if [ "$OLD_RELEASES" = "true" ]; then
-            latest=$(gh release view --json tagName --jq .tagName)
+            latest=$(gh release view --json tagName --jq .tagName 2>/dev/null || true)
+            if [ -z "$latest" ]; then echo "no official release: nothing older to delete"; exit 0; fi
             for tag in $(gh release list --limit 1000 --exclude-pre-releases --exclude-drafts \
                            --json tagName --jq '.[].tagName'); do
               [ "$tag" = "$latest" ] || drop "$tag" ""

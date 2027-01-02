@@ -16,11 +16,11 @@ import java.util.zip.ZipInputStream
  * GitHub project instead of built into the app, so macro fixes and new macros arrive without an
  * app update.
  *
- * CI packs the repo's `macros/` and template folders into `macros.zip` on every push and publishes
- * it as the pre-release `macros-<branch>` (see .github/workflows/macros.yml). The app follows the
- * same branch as its own updates (a release build: main), falling back to main when that branch
- * has no pack. The pack's notes carry the commit it was built from; a different commit than the
- * installed one is an update. Installing unpacks into a fresh folder and swaps it in, so a failed
+ * CI packs the repo's `macros/` and template folders into `macros.zip`. A dev build takes it from
+ * the pre-release `dev-<branch>` of the branch it follows (see macro-pack.yml), or from the older
+ * `macros-<branch>` one, then from main's. A release build takes the pack attached to its own
+ * release, so the macros always match the app. The release notes carry the commit the pack was
+ * built from; a different commit than the installed one is an update. Installing unpacks into a fresh folder and swaps it in, so a failed
  * download never leaves half a library.
  *
  * Layout on the phone (files/library): macros/<group>/<name>.yaml, templates/<folder>/library.yaml
@@ -43,6 +43,12 @@ object MacroLibrary {
     data class Installed(val commit: String, val branch: String, val built: String)
     data class Pack(val tag: String, val branch: String, val commit: String, val url: String)
 
+    /**
+     * A GitHub release that may hold the pack: its [tag], the [branch] it stands for and the notes line
+     * ([key]) with the pack's commit. An empty [key]: a version's release, where the tag itself is it.
+     */
+    data class Source(val tag: String, val branch: String, val key: String)
+
     fun installed(c: Context): Installed? = runCatching {
         val j = JSONObject(File(dir(c), "version.json").readText())
         Installed(j.getString("commit"), j.optString("branch"), j.optString("built"))
@@ -50,16 +56,24 @@ object MacroLibrary {
 
     fun isInstalled(c: Context) = installed(c) != null
 
-    /** The branch whose macro packs this phone follows: the app's own update channel. */
-    fun channel(c: Context): String = if (BuildConfig.VERSION_NAME.contains("-dev")) Updater.channel(c) else "main"
+    private fun isDev(version: String) = version.contains("-dev")
+
+    /** Where app [version] following [branch] looks for its pack, best first. */
+    fun sources(version: String, branch: String): List<Source> =
+        if (!isDev(version)) listOf(Source("v$version", "release", ""))
+        else listOf(branch, "main").distinct().flatMap { listOf(Source(Updater.devTag(it), it, "macros"), Source(tag(it), it, "commit")) }
+
+    /** The pack's commit in a release's [notes], null if they don't carry it. */
+    fun commitOf(source: Source, notes: String): String? =
+        if (source.key.isEmpty()) source.tag
+        else Regex("""(?m)^\s*${source.key}:\s*([0-9a-f]{7,40})""").find(notes)?.groupValues?.get(1)
 
     /** "claude/x" -> "macros-claude-x" (same rule as the dev builds' tags). */
     fun tag(branch: String) = "macros-" + branch.trim().replace(Regex("[^A-Za-z0-9._-]"), "-")
 
-    /** The newest pack of [branch], or null if CI hasn't published one. Blocking. */
-    fun latest(branch: String): Pack? {
-        val tag = tag(branch)
-        val conn = (URL("https://api.github.com/repos/$REPO/releases/tags/$tag").openConnection() as HttpURLConnection).apply {
+    /** The pack in [source]'s release, or null if there is no such release or it has no pack. Blocking. */
+    private fun read(source: Source): Pack? {
+        val conn = (URL("https://api.github.com/repos/$REPO/releases/tags/${source.tag}").openConnection() as HttpURLConnection).apply {
             setRequestProperty("Accept", "application/vnd.github+json")
             connectTimeout = 10000
             readTimeout = 15000
@@ -68,12 +82,12 @@ object MacroLibrary {
             if (conn.responseCode == 404) return null
             if (conn.responseCode != 200) throw IllegalStateException("GitHub answered ${conn.responseCode}")
             val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
-            val commit = Regex("""commit:\s*([0-9a-f]{7,40})""").find(json.optString("body"))?.groupValues?.get(1)
-                ?: throw IllegalStateException("the macro pack's notes carry no commit")
             val assets = json.getJSONArray("assets")
             val zip = (0 until assets.length()).map { assets.getJSONObject(it) }
-                .firstOrNull { it.getString("name") == "macros.zip" } ?: throw IllegalStateException("the macro pack has no macros.zip")
-            return Pack(tag, branch, commit, zip.getString("browser_download_url"))
+                .firstOrNull { it.getString("name") == "macros.zip" } ?: return null
+            val commit = commitOf(source, json.optString("body"))
+                ?: throw IllegalStateException("the macro pack's notes carry no commit")
+            return Pack(source.tag, source.branch, commit, zip.getString("browser_download_url"))
         } finally {
             conn.disconnect()
         }
@@ -81,8 +95,9 @@ object MacroLibrary {
 
     /** The pack to install if it differs from the installed one, else null. Blocking. */
     fun checkNewer(c: Context): Pack? {
-        val branch = channel(c)
-        val pack = latest(branch) ?: (if (branch != "main") latest("main") else null)
+        val version = BuildConfig.VERSION_NAME
+        val branch = if (isDev(version)) Updater.channel(c) else "main"
+        val pack = sources(version, branch).firstNotNullOfOrNull { read(it) }
             ?: throw IllegalStateException("no macro pack published yet")
         return if (pack.commit != installed(c)?.commit) pack else null
     }

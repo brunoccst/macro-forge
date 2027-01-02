@@ -1,8 +1,8 @@
 """The macro pack: what a game app downloads instead of having macros built in.
 
 The game app's CI runs this on every push that touches macros or templates and publishes the
-zip as the pre-release ``macros-<branch>``; the app installs the newest pack of the branch it
-follows (MacroLibrary.kt).
+zip in the pre-release ``dev-<branch>`` (a release carries one too); the app installs the pack
+of the branch or version it follows (MacroLibrary.kt).
 
 Layout of the zip (the same paths the app reads):
 
