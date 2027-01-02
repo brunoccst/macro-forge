@@ -61,7 +61,7 @@ object MacroLibrary {
     /** Where app [version] following [branch] looks for its pack, best first. */
     fun sources(version: String, branch: String): List<Source> =
         if (!isDev(version)) listOf(Source("v$version", "release", ""))
-        else listOf(branch, "main").distinct().flatMap { listOf(Source(Updater.devTag(it), it, "macros"), Source(tag(it), it, "commit")) }
+        else listOf(branch, "main").distinct().flatMap { listOf(Source("dev-" + tag(it).removePrefix("macros-"), it, "macros"), Source(tag(it), it, "commit")) }
 
     /** The pack's commit in a release's [notes], null if they don't carry it. */
     fun commitOf(source: Source, notes: String): String? =
